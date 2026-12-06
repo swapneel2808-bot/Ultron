@@ -1,0 +1,14 @@
+{
+  "name": "Ultron",
+  "short_name": "Ultron",
+  "description": "A personal AI assistant whose mind runs on your phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#120406",
+  "theme_color": "#120406",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
