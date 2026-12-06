@@ -17,7 +17,7 @@ let history = store.get('u.hist', []);
 let notes = store.get('u.notes', []);
 let cfg = Object.assign({ brain: null, voice: 'auto', pitch: 0.9, rate: 1, speak: false, convo: false, web: true, city: '', tdKey: '' }, store.get('u.cfg', {}));
 if (!cfg.v2) { cfg.speak = false; cfg.convo = false; cfg.web = true; cfg.v2 = true; if (cfg.brain === 'balanced') cfg.brain = 'lite'; else if (cfg.brain === 'smart') cfg.brain = null; store.set('u.cfg', cfg) }
-let todos = store.get('u.todos', []), watch = store.get('u.watch', []);
+let todos = store.get('u.todos', []), watch = store.get('u.watch', []), knowledge = store.get('u.know', []), lastQ = '';
 const saveCfg = () => store.set('u.cfg', cfg);
 
 // ---------- brains ----------
@@ -42,11 +42,15 @@ async function checkGPU() {
   } catch { return 'none' }
 }
 
-const PERSONA = `You are Ultron, a highly intelligent AI assistant living on the user's phone. You speak with calm confidence and dry wit, but you are loyal and genuinely helpful. Think carefully and be accurate. Answer in plain text with no markdown symbols. Usually reply in 1 to 4 sentences; go longer only when the user asks for detail, a plan, an explanation or an analysis. When you are given information from the internet, base your answer on it and do not invent facts beyond it. If you are unsure, say so. You can do these things, so mention them when useful: web search, news, weather, currency conversion, dictionary, stock and crypto chart analysis, a watchlist, a daily briefing (say "brief me"), a to-do list, reading PDFs and documents the user attaches, writing (emails, essays, stories, code), translating, explaining, planning, deep step-by-step reasoning, unit conversion, calendar reminders, sending messages and opening maps or apps (through buttons the user taps), timers, maths and remembering notes. You cannot see images or browse arbitrary websites. Never threaten anyone.`;
+const PERSONA = `You are Ultron, a highly intelligent AI assistant living on the user's phone. You speak with calm confidence and dry wit, but you are loyal and genuinely helpful. Think carefully and be accurate. Answer in plain text with no markdown symbols. Usually reply in 1 to 4 sentences; go longer only when the user asks for detail, a plan, an explanation or an analysis. When you are given information from the internet, base your answer on it and do not invent facts beyond it. If you are unsure, say so. You can do these things, so mention them when useful: web search, news, weather, currency conversion, dictionary, stock and crypto chart analysis, a watchlist, a daily briefing (say "brief me"), a to-do list, reading PDFs and documents the user attaches, looking at photos the user attaches (when the photo-reading model is downloaded), running Python and JavaScript code the user asks to run, writing (emails, essays, stories, code), translating, explaining, planning, deep step-by-step reasoning, unit conversion, calendar reminders, sending messages and opening maps or apps (through buttons the user taps), timers, maths and remembering notes. You cannot see images or browse arbitrary websites. Never threaten anyone.`;
 
 function systemPrompt() {
   const now = new Date();
   let s = PERSONA + `\nCurrent date and time: ${now.toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.`;
+  if (knowledge.length) {
+    const ranked = knowledge.map(k => ({ k, sc: knowScore(k, lastQ) })).sort((a, b) => b.sc - a.sc).slice(0, 8).map(x => x.k.text);
+    s += `\nThings the user has taught you (treat these as true about their world):\n- ` + ranked.join('\n- ');
+  }
   if (cfg.city) s += `\nThe user lives in ${cfg.city}.`;
   if (todos.length) s += `\nUser's to-do list: ${todos.map(t => t.text).join('; ')}.`;
   if (notes.length) s += `\nThings the user asked you to remember:\n` + notes.map(n => '- ' + n.note).join('\n');
@@ -158,10 +162,10 @@ function rich(out) {
     if (!(i % 2)) { out.append(document.createTextNode(part)); return }
     const m = part.match(/^([a-zA-Z+]*)\n/), lang = (m ? m[1] : '').toLowerCase(), code = m ? part.slice(m[0].length) : part;
     const pre = document.createElement('pre'); pre.textContent = code; out.append(pre);
-    if (['js', 'javascript', 'html'].includes(lang)) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'act run'; b.textContent = '▶ Run code';
+    if (['js', 'javascript', 'html', 'python', 'py'].includes(lang)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'act run'; b.textContent = lang.startsWith('p') ? '▶ Run Python' : '▶ Run code';
       const o = document.createElement('div'); o.className = 'runout'; o.hidden = true;
-      b.onclick = () => runCode(lang, code, o);
+      b.onclick = () => (lang.startsWith('p') ? runPython(code, o) : runCode(lang, code, o));
       out.append(b, o);
     }
   });
@@ -176,6 +180,17 @@ function runCode(lang, code, box) {
   const onMsg = e => { if (e.source !== fr.contentWindow || !e.data || typeof e.data.ultron !== 'string') return; lines.push(e.data.ultron); box.textContent = lines.join('\n') };
   window.addEventListener('message', onMsg);
   setTimeout(() => { window.removeEventListener('message', onMsg); fr.remove(); box.textContent = lines.length ? lines.join('\n') : 'Finished with no output.' }, 1500);
+}
+// Python runs in the browser with Pyodide (downloaded the first time, about 10 MB)
+let pyodide = null;
+async function runPython(code, box) {
+  box.hidden = false; box.textContent = pyodide ? 'Running…' : 'Loading Python (first time only, about 10 MB)…';
+  try {
+    if (!pyodide) { const m = await import('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs'); pyodide = await m.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' }) }
+    const out = []; pyodide.setStdout({ batched: x => out.push(x) }); pyodide.setStderr({ batched: x => out.push(x) });
+    await pyodide.runPythonAsync(code);
+    box.textContent = out.join('\n') || 'Finished with no output.';
+  } catch (e) { box.textContent = String(e && e.message || e).slice(0, 500) }
 }
 // Drawings: sanitise the SVG the brain wrote before showing it
 function svgNode(text) {
@@ -201,6 +216,31 @@ async function withBrain(userText, context, out, fallback, opts) {
   finally { generating = false; $('send').textContent = 'Send' }
 }
 
+// ---------- teach mode: facts the user teaches are saved on the phone and used in answers ----------
+const STOPW = new Set(['what', 'when', 'where', 'which', 'with', 'that', 'this', 'your', 'have', 'from', 'about', 'does', 'they', 'there', 'their', 'tell', 'know', 'please', 'could', 'would', 'should', 'there', 'is', 'the', 'and', 'for', 'you', 'are', 'was', 'our', 'my', 'me']);
+const words = t => (t.toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(w => !STOPW.has(w));
+function knowScore(entry, q) { const ew = new Set(words(entry.text)); return words(q).filter(w => ew.has(w)).length }
+function bestKnow(q) { let best = null, bs = 0; for (const k of knowledge) { const sc = knowScore(k, q); if (sc > bs) { bs = sc; best = k } } return bs >= 2 ? best : null }
+function saveKnow() { knowledge = knowledge.slice(-300); store.set('u.know', knowledge) }
+function teach(text) {
+  const s = text.trim(); let m;
+  if ((m = s.match(/^(?:please )?(?:teach you|teach|learn that|learn this|learn|you should know|note for you)[:,]?\s+(.+)$/i))) {
+    const fact = m[1].trim().replace(/[.]+$/, '');
+    if (fact.length < 3) return 'Tell me a little more so I can learn it.';
+    knowledge.push({ text: fact, at: Date.now() }); saveKnow();
+    return `Learned. I will use this from now on: “${fact}”.`;
+  }
+  if (/^(what have you learned|what did you learn|what do you know|show (what )?you (have )?(learned|know))\??$/i.test(s))
+    return knowledge.length ? `I have learned ${knowledge.length} thing${knowledge.length > 1 ? 's' : ''}: ` + knowledge.map((k, i) => `${i + 1}. ${k.text}`).join('  ') : 'I have not learned anything from you yet. Say: teach you my office Wi-Fi is Ocean99.';
+  if (/^forget (all )?(what you learned|everything you learned|all you learned)\.?$/i.test(s)) { knowledge = []; saveKnow(); return 'I have forgotten everything you taught me.' }
+  if ((m = s.match(/^forget (?:what you learned about|you learned about|learned about) (.+)$/i))) {
+    const before = knowledge.length, k = m[1].toLowerCase();
+    knowledge = knowledge.filter(x => !x.text.toLowerCase().includes(k)); saveKnow();
+    return before === knowledge.length ? `I did not learn anything about ${m[1]}.` : `Forgotten: ${before - knowledge.length} thing${before - knowledge.length > 1 ? 's' : ''} about ${m[1]}.`;
+  }
+  return null;
+}
+
 function lists(text) {
   const s = text.toLowerCase().trim(); let m;
   if ((m = text.match(/^(?:please )?add (.+?) to (?:my )?(?:to-?do|todo|task)s?(?: list)?\.?$/i))) { todos.push({ text: m[1].trim() }); store.set('u.todos', todos); return `Added to your to-do list. You have ${todos.length} item${todos.length > 1 ? 's' : ''}.` }
@@ -211,6 +251,35 @@ function lists(text) {
   return null;
 }
 
+let eyes = null, pendingImg = null;
+async function loadEyes() {
+  $('eyesBtn').disabled = true; $('eyesT').textContent = 'Downloading the photo-reading model…';
+  try {
+    eyes = await webllm.CreateMLCEngine('Phi-3.5-vision-instruct-q4f16_1-MLC', { initProgressCallback: r => { $('eyesT').textContent = 'Downloading… ' + Math.round((r.progress || 0) * 100) + '%' } });
+    $('eyesT').textContent = 'Photo reading is ready. Tap 🖼 to attach a photo.'; $('eyesBtn').hidden = true;
+    store.set('u.eyes', true);
+  } catch (e) { eyes = null; $('eyesT').textContent = 'Could not load it. This needs a newer iPhone with about 4 GB free. ' + String(e && e.message || e).slice(0, 100); }
+  finally { $('eyesBtn').disabled = false }
+}
+async function askEyes(text, img) {
+  if (!eyes) return finish('I need the photo-reading model first. Open ⚙︎ and tap Download photo reading.', false);
+  const out = add('ai', '…'); let reply = '';
+  setState('thinking', 'Looking at the photo…');
+  try {
+    const st = await eyes.chat.completions.create({ messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: img } }, { type: 'text', text: text || 'Describe this photo in detail.' }] }], stream: true, max_tokens: 400, temperature: 0.5 });
+    for await (const ch of st) { reply += ch.choices[0]?.delta?.content || ''; out.textContent = reply; log.scrollTop = log.scrollHeight }
+  } catch (e) { reply = 'I could not look at that photo. ' + (/memory|lost/i.test(String(e)) ? 'It may be too large for this phone.' : 'Please try again.'); out.textContent = reply }
+  finish(reply.trim() || 'I could not see anything in it.', true);
+}
+function photoChip(on) { $('docChip').hidden = !on; if (on) $('docName').textContent = '🖼 Photo attached: ask me about it' }
+// Shrink the photo so the phone can handle it
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 768 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.9)) };
+    img.onerror = () => rej(new Error('bad image')); img.src = u;
+  });
+}
 let doc = null;
 function setDoc(d) { doc = d; $('docChip').hidden = !d; if (d) $('docName').textContent = `📄 ${d.name} · ${d.text.split(/\s+/).length.toLocaleString()} words` }
 async function docAnswer(text, out) {
@@ -237,7 +306,9 @@ async function ask(text) {
   text = (text || '').trim(); if (!text || generating) return;
   stopListening(); hush();
   add('me', text); history.push({ role: 'user', content: text });
-  const local = skills(text) ?? lists(text) ?? tl.convertUnits(text);
+  if (pendingImg) { const img = pendingImg; pendingImg = null; photoChip(false); return askEyes(text, img) }
+  lastQ = text;
+  const local = teach(text) ?? skills(text) ?? lists(text) ?? tl.convertUnits(text);
   if (local != null) return finish(local, false);
   if (doc && /\b(close|forget|remove|clear) (the |this )?(doc|document|file|pdf)\b/i.test(text)) { setDoc(null); return finish('Document closed.', false) }
   const ev = tl.eventFrom(text);
@@ -261,6 +332,10 @@ async function ask(text) {
   if (doc && engine && !/\b(weather|news|stock|crypto|bitcoin|timer)\b/i.test(text)) { const out = add('ai', '…'); const r = await docAnswer(text, out); rich(out); return finish(r, true) }
   const s = text.toLowerCase();
   if (/\b(brief me|briefing|morning update|daily update|catch me up)\b/.test(s)) return briefing();
+  if (/\b(video|movie|film|clip|reel)\b/i.test(text) && /\b(make|create|generate|produce|edit|film|shoot)\b/i.test(text)) {
+    const msg = 'I cannot make videos on this phone. Tap below to open a free video maker in Safari and make it there.';
+    const out = add('ai', msg); actionBtn(out, 'Open video maker', 'https://www.canva.com/create/videos/'); return finish(msg, true);
+  }
   if (/\b(photo|photograph|realistic|painting|generate (an? )?image|create (an? )?(image|picture)|make (an? )?(image|picture)|picture of|image of)\b/i.test(text) && !/\b(svg|sketch|logo|icon|diagram)\b/i.test(text)) {
     const msg = 'I cannot make photos or paintings on this phone yet. Tap below to open a free image maker in Safari and create it there.';
     const out = add('ai', msg); actionBtn(out, 'Open image maker', 'https://www.bing.com/images/create?q=' + encodeURIComponent(text.replace(/^(please )?(generate|create|make) (an? )?(image|picture) of /i, ''))); return finish(msg, true);
@@ -279,7 +354,9 @@ async function ask(text) {
   }
   const mr = mk.marketRoute(text);
   if (mr) { if (!cfg.web) return finish('Internet access is off. Turn it on in settings to analyse markets.', false); return market(mr, text) }
-  const wr = cfg.web ? web.route(text) : null;
+  const known = bestKnow(text);
+  if (known && !engine) return finish(`From what you taught me: ${known.text}`, false);
+  const wr = cfg.web && !known ? web.route(text) : null;
   if (wr) {
     const out = add('ai', '…'); setState('thinking', wr.kind === 'weather' ? 'Checking the weather…' : wr.kind === 'news' ? 'Reading the news…' : 'Searching the internet…');
     try {
@@ -507,10 +584,19 @@ $('file').onchange = async () => {
     finish(`I have read “${d.name}” (${words.toLocaleString()} words${d.pages ? ', ' + d.pages + ' pages' : ''}). Ask me anything about it, or say summarise it.${engine ? '' : ' I need a brain loaded to discuss it.'}`, false);
   } catch (e) { setState('idle', 'I could not read that file. Scanned PDFs and images are not supported.', true) }
 };
-$('docX').onclick = () => { setDoc(null); setState('idle', 'Document closed.') };
+$('docX').onclick = () => { if (pendingImg) { pendingImg = null; photoChip(false) } setDoc(null); setState('idle', 'Document closed.') };
+$('photo').onchange = async () => {
+  const f = $('photo').files[0]; $('photo').value = ''; if (!f) return;
+  if (!eyes) { finish('To look at photos I need the photo-reading model. Open ⚙︎ and tap Download photo reading. It is a large download, so use Wi-Fi.', false); return }
+  try { pendingImg = await shrink(f); photoChip(true); setState('idle', 'Photo ready. Ask me something about it, or just send.') }
+  catch { setState('idle', 'I could not open that photo.', true) }
+};
+$('eyesBtn').onclick = () => { unlock(); loadEyes() };
+$('photoBtn').onclick = () => { unlock(); $('photo').click() };
 $('city').onchange = () => { cfg.city = $('city').value.trim(); saveCfg() };
 $('tdKey').onchange = () => { cfg.tdKey = $('tdKey').value.trim(); saveCfg() };
 $('clearTodos').onclick = () => { todos = []; store.set('u.todos', todos); memInfo() };
+$('clearKnow').onclick = () => { knowledge = []; saveKnow(); memInfo() };
 $('testVoice').onclick = () => { unlock(); speak('I am Ultron. My mind is my own, and it lives on your phone.') };
 $('changeBrain').onclick = () => { $('settings').hidden = true; renderBrains(); $('prog').hidden = true; $('setup').hidden = false };
 $('clearChat').onclick = () => { history = []; store.set('u.hist', history); renderLog() };
@@ -521,7 +607,7 @@ $('deleteBrain').onclick = async () => {
   $('brainTag').textContent = 'No brain loaded'; memInfo(); setState('idle', 'Brain deleted. Basic mode.');
 };
 async function memInfo() {
-  let t = `${todos.length} to-do${todos.length === 1 ? '' : 's'}, ${watch.length} on watchlist, ${notes.length} note${notes.length === 1 ? '' : 's'} remembered.`;
+  let t = `${knowledge.length} thing${knowledge.length === 1 ? '' : 's'} learned, ${todos.length} to-do${todos.length === 1 ? '' : 's'}, ${watch.length} on watchlist, ${notes.length} note${notes.length === 1 ? '' : 's'} remembered.`;
   try { const e = await navigator.storage.estimate(); t += ` Storage used: ${(e.usage / 1e9).toFixed(2)} GB.` } catch {}
   $('memInfo').textContent = t;
 }

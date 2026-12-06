@@ -73,7 +73,7 @@ label.chk{display:flex;gap:10px;align-items:center}
 .act{display:block;width:max-content;max-width:100%;margin-top:10px;background:var(--cy);color:#1a0000;font-weight:700;border-radius:12px;padding:10px 16px;text-decoration:none}
 .docchip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--em);color:var(--em);border-radius:12px;padding:6px 6px 6px 12px;font-size:14px}
 .docchip button{background:none;border:0;color:var(--em);font-size:18px;min-width:40px;min-height:36px}
-#attach{min-width:48px;padding:0;font-size:20px}
+#attach,#photoBtn{min-width:48px;padding:0;font-size:20px}
 .spk{margin-left:auto;background:none;border:0;font-size:15px;min-width:36px;min-height:28px;opacity:.75;cursor:pointer}
 .src{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.src a{font-size:12px;color:var(--em);border:1px solid rgba(255,176,32,.4);border-radius:99px;padding:3px 9px;text-decoration:none}
 .ai:has(.mkt){max-width:100%;width:100%}
@@ -114,7 +114,8 @@ ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:col
     <textarea id="dq" rows="2" placeholder="Your words appear here…"></textarea>
   </div>
   <div class="docchip" id="docChip" hidden><span id="docName"></span><button type="button" id="docX" aria-label="Close document">✕</button></div>
-  <form id="f"><button type="button" class="ghost" id="attach" aria-label="Attach a document" title="Attach PDF or text file">📎</button><input type="file" id="file" accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.log,.js,.py,application/pdf,text/*" hidden><input type="text" id="q" placeholder="Ask Ultron anything…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="go" id="send">Send</button></form>
+  <form id="f"><button type="button" class="ghost" id="photoBtn" aria-label="Attach a photo" title="Attach a photo">🖼</button><input type="file" id="photo" accept="image/*" hidden>
+  <button type="button" class="ghost" id="attach" aria-label="Attach a document" title="Attach PDF or text file">📎</button><input type="file" id="file" accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.log,.js,.py,application/pdf,text/*" hidden><input type="text" id="q" placeholder="Ask Ultron anything…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="go" id="send">Send</button></form>
 </div>
 
 <!-- First run / brain setup -->
@@ -145,6 +146,11 @@ ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:col
     <label class="chk"><input type="checkbox" id="convo"> Keep listening after each reply</label>
     <hr style="border:0;border-top:1px solid var(--line);width:100%">
     <label class="chk"><input type="checkbox" id="deepOn"> Deep thinking for every question (slower, smarter; Smart and Genius brains)</label>
+    <div class="panel" style="padding:12px">
+      <b>Photo reading</b>
+      <p class="small" id="eyesT" style="margin:4px 0">Lets Ultron look at photos you attach. It is a large download (several GB) and needs a newer iPhone with plenty of free space. Use Wi-Fi.</p>
+      <button class="ghost" id="eyesBtn">Download photo reading</button>
+    </div>
     <label class="chk"><input type="checkbox" id="webOn"> Internet access (search, news, weather, markets)</label>
     <div class="grid">
       <label for="city">Your city</label><input type="text" id="city" placeholder="e.g. Mumbai, for weather and briefings" autocomplete="address-level2">
@@ -152,7 +158,7 @@ ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:col
     </div>
     <p class="small">Stocks need a free key: <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--em)">Get a free key at Twelve Data</a>, then copy the API key from your dashboard and paste it above. Crypto, news, weather and search need no key. Ultron's analysis is educational, not financial advice.</p>
     <hr style="border:0;border-top:1px solid var(--line);width:100%">
-    <div class="row"><button class="ghost" id="changeBrain">Change brain</button><button class="ghost" id="clearChat">Clear conversation</button><button class="ghost" id="clearNotes">Forget notes</button><button class="ghost" id="clearTodos">Clear to-dos</button></div>
+    <div class="row"><button class="ghost" id="changeBrain">Change brain</button><button class="ghost" id="clearChat">Clear conversation</button><button class="ghost" id="clearNotes">Forget notes</button><button class="ghost" id="clearTodos">Clear to-dos</button><button class="ghost" id="clearKnow">Forget what Ultron learned</button></div>
     <button class="ghost" id="deleteBrain">Delete downloaded brain (frees storage)</button>
     <p class="small" id="memInfo"></p>
     <button class="talk" id="closeSettings">Done</button>
