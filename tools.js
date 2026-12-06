@@ -98,8 +98,8 @@ export const emailIntent = text => text.match(/^(?:write|draft|compose|send)?\s*
 export async function readFile(file) {
   const name = file.name, ext = name.split('.').pop().toLowerCase();
   if (ext === 'pdf' || file.type === 'application/pdf') {
-    const pdfjs = await import('./pdf.min.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
+    const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs';
     const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
     const pages = [];
     for (let i = 1; i <= Math.min(doc.numPages, 150); i++) { const p = await doc.getPage(i); const c = await p.getTextContent(); pages.push(c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('')) }
