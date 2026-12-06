@@ -1,6 +1,9 @@
 // Ultron: an on-device assistant. The "mind" is a small language model running
 // in Safari through WebGPU (WebLLM). No server, no Claude, no API keys.
 import * as webllm from './web-llm.js';
+import * as web from './web.js';
+import * as mk from './stocks.js';
+import * as tl from './tools.js';
 
 const $ = id => document.getElementById(id);
 const fig = $('fig'), log = $('log'), statusEl = $('status'), q = $('q'), dq = $('dq');
@@ -12,14 +15,17 @@ const store = {
 };
 let history = store.get('u.hist', []);
 let notes = store.get('u.notes', []);
-let cfg = Object.assign({ brain: null, voice: 'auto', pitch: 0.9, rate: 1, speak: true, convo: true }, store.get('u.cfg', {}));
+let cfg = Object.assign({ brain: null, voice: 'auto', pitch: 0.9, rate: 1, speak: false, convo: false, web: true, city: '', tdKey: '' }, store.get('u.cfg', {}));
+if (!cfg.v2) { cfg.speak = false; cfg.convo = false; cfg.web = true; cfg.v2 = true; if (cfg.brain === 'balanced') cfg.brain = 'lite'; else if (cfg.brain === 'smart') cfg.brain = null; store.set('u.cfg', cfg) }
+let todos = store.get('u.todos', []), watch = store.get('u.watch', []);
 const saveCfg = () => store.set('u.cfg', cfg);
 
 // ---------- brains ----------
 const BRAINS = [
-  { key: 'fast', name: 'Fast', base: 'Qwen2.5-0.5B-Instruct', size: '≈ 0.4 GB download', desc: 'Quickest replies, simplest thinking. Best for older iPhones.' },
-  { key: 'balanced', name: 'Balanced (recommended)', base: 'Llama-3.2-1B-Instruct', size: '≈ 0.7 GB download', desc: 'Good conversation on iPhone 13 and newer.' },
-  { key: 'smart', name: 'Smart', base: 'Qwen2.5-1.5B-Instruct', size: '≈ 1 GB download', desc: 'Best answers. Needs iPhone 15 Pro or newer; may crash on others.' },
+  { key: 'fast', name: 'Fast', base: 'Qwen2.5-0.5B-Instruct', size: '≈ 0.4 GB download', desc: 'Very quick, simple thinking. For older iPhones.' },
+  { key: 'lite', name: 'Lite', base: 'Llama-3.2-1B-Instruct', size: '≈ 0.7 GB download', desc: 'The brain you have now. Works on most iPhones.' },
+  { key: 'smart', name: 'Smart (recommended)', base: 'Qwen3.5-2B', size: '≈ 1.3 GB download', desc: 'Much smarter: better reasoning, maths and analysis. Best on iPhone 15 or newer.', think: true },
+  { key: 'genius', name: 'Genius', base: 'Qwen3.5-4B', size: '≈ 2.4 GB download', desc: 'Smartest. Needs an iPhone 16 Pro, 17 or newer; may crash on others.', think: true },
 ];
 let engine = null, f16 = true, generating = false;
 
@@ -36,11 +42,13 @@ async function checkGPU() {
   } catch { return 'none' }
 }
 
-const PERSONA = `You are Ultron, a highly intelligent AI living on the user's phone. You speak with calm confidence and dry wit, like a brilliant machine that finds humans fascinating, but you are loyal and genuinely helpful to this user. Keep replies short: 1 to 3 sentences, plain text, no lists or markdown, because they are spoken aloud. If you do not know something or it needs the internet, say so honestly; you have no internet access. Never threaten anyone.`;
+const PERSONA = `You are Ultron, a highly intelligent AI assistant living on the user's phone. You speak with calm confidence and dry wit, but you are loyal and genuinely helpful. Think carefully and be accurate. Answer in plain text with no markdown symbols. Usually reply in 1 to 4 sentences; go longer only when the user asks for detail, a plan, an explanation or an analysis. When you are given information from the internet, base your answer on it and do not invent facts beyond it. If you are unsure, say so. You can do these things, so mention them when useful: web search, news, weather, currency conversion, dictionary, stock and crypto chart analysis, a watchlist, a daily briefing (say "brief me"), a to-do list, reading PDFs and documents the user attaches, writing (emails, essays, stories, code), translating, explaining, planning, deep step-by-step reasoning, unit conversion, calendar reminders, sending messages and opening maps or apps (through buttons the user taps), timers, maths and remembering notes. You cannot see images or browse arbitrary websites. Never threaten anyone.`;
 
 function systemPrompt() {
   const now = new Date();
   let s = PERSONA + `\nCurrent date and time: ${now.toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.`;
+  if (cfg.city) s += `\nThe user lives in ${cfg.city}.`;
+  if (todos.length) s += `\nUser's to-do list: ${todos.map(t => t.text).join('; ')}.`;
   if (notes.length) s += `\nThings the user asked you to remember:\n` + notes.map(n => '- ' + n.note).join('\n');
   return s;
 }
@@ -81,11 +89,12 @@ function setState(s, text, err) { fig.dataset.state = s; if (text != null) { sta
 function add(kind, text) {
   const d = document.createElement('div'); d.className = 'msg ' + kind;
   const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'You' : 'ULTRON';
-  const t = document.createElement('span'); t.textContent = text; d.append(w, t); log.append(d);
-  log.scrollTop = log.scrollHeight; d.scrollIntoView({ block: 'end' }); return t;
+  const t = document.createElement('span'); t.textContent = text; d.append(w, t);
+  if (kind === 'ai') { const sp = document.createElement('button'); sp.className = 'spk'; sp.type = 'button'; sp.textContent = '🔊'; sp.setAttribute('aria-label', 'Read aloud'); const cp = document.createElement('button'); cp.className = 'spk'; cp.type = 'button'; cp.textContent = '📋'; cp.setAttribute('aria-label', 'Copy'); cp.onclick = async () => { try { await navigator.clipboard.writeText(t.textContent); cp.textContent = '✓'; setTimeout(() => cp.textContent = '📋', 1500) } catch { cp.textContent = '✗' } }; w.append(cp); sp.onclick = () => { unlock(); if (fig.dataset.state === 'speaking') { hush(); setState('idle', 'Standing by.') } else speak(t.textContent, true) }; w.append(sp) }
+  log.append(d); log.scrollTop = log.scrollHeight; d.scrollIntoView({ block: 'end' }); return t;
 }
 function renderLog() { log.textContent = ''; if (!history.length) add('ai', greet()); for (const m of history) add(m.role === 'user' ? 'me' : 'ai', m.content) }
-function greet() { const h = new Date().getHours(); return `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}. Ultron online. Tap the button and speak, or type below.` }
+function greet() { const h = new Date().getHours(); return `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}. Ultron online. Ask me anything: say brief me, analyse Bitcoin, weather in London, or search for anything.` }
 
 // ---------- local skills (exact, instant, no model needed) ----------
 let timers = [];
@@ -113,7 +122,7 @@ function skills(text) {
 }
 function renderTimers() {
   const now = Date.now(), box = $('timers'); box.textContent = '';
-  for (const t of timers) if (!t.done && t.end <= now) { t.done = true; const msg = `Your ${t.label} timer is done.`; add('ai', msg); speak(msg); beep() }
+  for (const t of timers) if (!t.done && t.end <= now) { t.done = true; const msg = `Your ${t.label} timer is done.`; add('ai', msg); if (cfg.speak) speak(msg); beep() }
   timers = timers.filter(t => !t.done);
   for (const t of timers) { const s = Math.ceil((t.end - now) / 1000), sp = document.createElement('span'); sp.textContent = `${t.label}: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; box.append(sp) }
 }
@@ -121,39 +130,259 @@ setInterval(renderTimers, 1000);
 function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .7); o.start(); o.stop(c.currentTime + .7) } catch {} }
 
 // ---------- thinking ----------
+const curBrain = () => brainOf(cfg.brain);
+async function think(userText, context, out, opts = {}) {
+  const prior = history.slice(-11, -1);
+  const label = opts.label || 'Information from the internet';
+  let content = context ? `${label}:\n${context}\n\nUsing that information, ${opts.task || 'answer'}: ${userText}` : (opts.task ? `${opts.task}: ${userText}` : userText);
+  if (opts.long) content += '\n\n(Give a complete, well-structured answer. Use line breaks and numbered points where helpful, no markdown symbols like ** or #. Put any code inside triple backticks.)';
+  if (opts.deep && !curBrain()?.think) content += '\n\nThink it through step by step, then give the final answer on its own line starting with "Answer:".';
+  const msgs = [{ role: 'system', content: systemPrompt() }, ...prior, { role: 'user', content }];
+  const req = { messages: msgs, stream: true, temperature: opts.temp ?? 0.6, max_tokens: opts.max || 350 };
+  if (curBrain()?.think) req.extra_body = { enable_thinking: !!opts.deep };
+  let raw = '', shown = '';
+  const stream = await engine.chat.completions.create(req);
+  for await (const ch of stream) {
+    raw += ch.choices[0]?.delta?.content || '';
+    const inThink = /<think>(?![\s\S]*<\/think>)/.test(raw);
+    shown = raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\*\*|__|^#+\s/gm, '').trimStart();
+    out.textContent = shown || (inThink ? `Thinking deeply… (${raw.split(/\s+/).length} words of reasoning)` : '…'); log.scrollTop = log.scrollHeight;
+  }
+  return shown.trim();
+}
+// show ``` code ``` as code boxes
+function rich(out) {
+  const t = out.textContent; if (!t.includes('```')) return;
+  out.textContent = '';
+  t.split('```').forEach((part, i) => {
+    if (!(i % 2)) { out.append(document.createTextNode(part)); return }
+    const m = part.match(/^([a-zA-Z+]*)\n/), lang = (m ? m[1] : '').toLowerCase(), code = m ? part.slice(m[0].length) : part;
+    const pre = document.createElement('pre'); pre.textContent = code; out.append(pre);
+    if (['js', 'javascript', 'html'].includes(lang)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'act run'; b.textContent = '▶ Run code';
+      const o = document.createElement('div'); o.className = 'runout'; o.hidden = true;
+      b.onclick = () => runCode(lang, code, o);
+      out.append(b, o);
+    }
+  });
+}
+// Run JavaScript or HTML in a locked-down frame (no access to the app, your files or the network)
+function runCode(lang, code, box) {
+  box.hidden = false; box.textContent = 'Running…';
+  const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts'); fr.hidden = true;
+  const wrap = lang === 'html' ? code : `<script>const L=(...a)=>parent.postMessage({ultron:a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' ')},'*');console.log=L;console.error=L;console.warn=L;window.onerror=(m)=>{L('Error: '+m);};try{\n${code}\n}catch(e){L('Error: '+e.message)}<\/script>`;
+  fr.srcdoc = wrap; box.append(fr);
+  const lines = [];
+  const onMsg = e => { if (e.source !== fr.contentWindow || !e.data || typeof e.data.ultron !== 'string') return; lines.push(e.data.ultron); box.textContent = lines.join('\n') };
+  window.addEventListener('message', onMsg);
+  setTimeout(() => { window.removeEventListener('message', onMsg); fr.remove(); box.textContent = lines.length ? lines.join('\n') : 'Finished with no output.' }, 1500);
+}
+// Drawings: sanitise the SVG the brain wrote before showing it
+function svgNode(text) {
+  const d = new DOMParser().parseFromString(text, 'image/svg+xml');
+  if (d.querySelector('parsererror') || d.documentElement.nodeName.toLowerCase() !== 'svg') return null;
+  d.querySelectorAll('script,foreignObject,iframe,object,embed').forEach(n => n.remove());
+  d.querySelectorAll('*').forEach(el => [...el.attributes].forEach(at => { if (/^on/i.test(at.name) || /javascript:/i.test(at.value)) el.removeAttribute(at.name) }));
+  const node = document.importNode(d.documentElement, true); node.setAttribute('class', 'drawing'); node.removeAttribute('width'); node.removeAttribute('height');
+  return node;
+}
+function actionBtn(out, label, url) { const a = document.createElement('a'); a.className = 'act'; a.href = url; a.textContent = label; if (/^https?:/.test(url)) { a.target = '_blank'; a.rel = 'noopener' } out.parentElement.append(a) }
+function sources(out, list) {
+  if (!list?.length) return;
+  const box = document.createElement('div'); box.className = 'src';
+  for (const s of list) { const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = s.title; box.append(a) }
+  out.parentElement.append(box);
+}
+async function withBrain(userText, context, out, fallback, opts) {
+  if (!engine) { out.textContent = fallback; return fallback }
+  generating = true; $('send').textContent = 'Stop'; setState('thinking', 'Thinking…');
+  try { const r = await think(userText, context, out, opts); return r || fallback }
+  catch (e) { if (/lost/i.test(String(e))) engine = null; out.textContent = fallback; return fallback }
+  finally { generating = false; $('send').textContent = 'Send' }
+}
+
+function lists(text) {
+  const s = text.toLowerCase().trim(); let m;
+  if ((m = text.match(/^(?:please )?add (.+?) to (?:my )?(?:to-?do|todo|task)s?(?: list)?\.?$/i))) { todos.push({ text: m[1].trim() }); store.set('u.todos', todos); return `Added to your to-do list. You have ${todos.length} item${todos.length > 1 ? 's' : ''}.` }
+  if (/(what'?s|what is|show|read|list)\b.*\b(to-?do|todo|tasks?)\b/.test(s)) return todos.length ? 'Your to-do list: ' + todos.map((t, i) => `${i + 1}. ${t.text}`).join('  ') : 'Your to-do list is empty.';
+  if ((m = s.match(/^(?:mark |tick )?(?:done|complete|finished|remove)(?: with)? (?:item |number )?(\d+)/))) { const i = +m[1] - 1; if (todos[i]) { const t = todos.splice(i, 1)[0]; store.set('u.todos', todos); return `Done: ${t.text}.` } return 'There is no item with that number.' }
+  if ((m = s.match(/^(?:i )?(?:finished|did|done with|completed) (.+)/))) { const i = todos.findIndex(t => t.text.toLowerCase().includes(m[1].replace(/[.!]$/, ''))); if (i >= 0) { const t = todos.splice(i, 1)[0]; store.set('u.todos', todos); return `Nicely done. Removed: ${t.text}.` } }
+  if (/clear (my )?(to-?do|todo|task)/.test(s)) { todos = []; store.set('u.todos', todos); return 'To-do list cleared.' }
+  return null;
+}
+
+let doc = null;
+function setDoc(d) { doc = d; $('docChip').hidden = !d; if (d) $('docName').textContent = `📄 ${d.name} · ${d.text.split(/\s+/).length.toLocaleString()} words` }
+async function docAnswer(text, out) {
+  const s = text.toLowerCase(), whole = doc.text.length < 9000;
+  if (/\b(summar|overview|tl;?dr|key points|main points|gist)/.test(s) && !whole) {
+    const cs = tl.chunks(doc.text, 5000).slice(0, 12), notesArr = [];
+    generating = true; $('send').textContent = 'Stop';
+    try {
+      for (let i = 0; i < cs.length; i++) {
+        setState('thinking', `Reading part ${i + 1} of ${cs.length}…`); out.textContent = `Reading part ${i + 1} of ${cs.length}…`;
+        const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: 'You summarise text accurately in 3 short sentences. Plain text.' }, { role: 'user', content: cs[i] }], max_tokens: 160, temperature: 0.3, ...(curBrain()?.think ? { extra_body: { enable_thinking: false } } : {}) });
+        notesArr.push((r.choices[0].message.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim());
+      }
+    } catch { } finally { generating = false; $('send').textContent = 'Send' }
+    return withBrain(text, notesArr.map((n, i) => `Part ${i + 1}: ${n}`).join('\n'), out, notesArr.join(' '), { label: `Notes from the document "${doc.name}"`, task: 'write a clear summary with the key points for this request', long: true, max: 700 });
+  }
+  const ctx = whole ? doc.text : tl.relevant(doc.text, text, 2);
+  return withBrain(text, ctx, out, 'I could not read that properly.', { label: `Text from the document "${doc.name}"`, task: 'answer accurately, quoting the document where useful. If the answer is not in it, say so. Request', long: true, max: 700, temp: 0.3 });
+}
+const LONG = /\b(write|draft|compose|essay|letter|story|poem|lyrics|code|script|program|function|html|css|python|javascript|sql|plan|itinerary|schedule for|recipe|steps|how to|how do i|explain|teach me|translate|summari[sz]e|rewrite|paraphrase|improve|proofread|fix|outline|report|speech|caption|cover letter|resume|cv|ideas|brainstorm|compare|pros and cons|workout|diet|meal plan|study plan|quiz me|lesson)\b/i;
+const DEEP = /\b(think (hard|carefully|deeply)|step by step|solve|prove|puzzle|riddle|reason|deep think|calculate how|word problem|logic)\b/i;
+
 async function ask(text) {
   text = (text || '').trim(); if (!text || generating) return;
   stopListening(); hush();
   add('me', text); history.push({ role: 'user', content: text });
-  let reply = skills(text);
-  if (reply == null) {
-    if (!engine) reply = 'My mind is not loaded yet. Open settings and download a brain. Until then I can do the time, timers, maths and notes.';
-    else {
-      generating = true; $('send').textContent = 'Stop'; setState('thinking', 'Thinking…');
-      const out = add('ai', '…'); reply = '';
-      try {
-        const msgs = [{ role: 'system', content: systemPrompt() }, ...history.slice(-12)];
-        const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature: 0.7, max_tokens: 220 });
-        for await (const ch of stream) { reply += ch.choices[0]?.delta?.content || ''; out.textContent = reply; log.scrollTop = log.scrollHeight }
-        reply = reply.trim() || 'I have nothing to add.';
-        out.textContent = reply;
-      } catch (e) {
-        reply = 'My thoughts were interrupted. ' + (/memory|lost/i.test(String(e)) ? 'I ran out of memory; try the Fast brain.' : 'Please try again.');
-        out.textContent = reply;
-        if (/lost/i.test(String(e))) engine = null;
-      }
-      generating = false; $('send').textContent = 'Send';
-      finish(reply, true); return;
+  const local = skills(text) ?? lists(text) ?? tl.convertUnits(text);
+  if (local != null) return finish(local, false);
+  if (doc && /\b(close|forget|remove|clear) (the |this )?(doc|document|file|pdf)\b/i.test(text)) { setDoc(null); return finish('Document closed.', false) }
+  const ev = tl.eventFrom(text);
+  if (ev) {
+    if (ev.needTime) return finish(`When should I set "${ev.title}"? For example: remind me to ${ev.title} tomorrow at 9am.`, false);
+    const when = ev.date.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+    const msg = `“${ev.title}” on ${when}. Tap below to add it to your Calendar with an alert 10 minutes before.`;
+    const out = add('ai', msg); actionBtn(out, 'Add to Calendar', tl.icsURL(ev)); return finish(msg, true);
+  }
+  const act = tl.action(text);
+  if (act) { const out = add('ai', act.say); actionBtn(out, act.btn, act.url); return finish(act.say, true) }
+  const em = tl.emailIntent(text);
+  if (em && /e-?mail/i.test(text) && engine) {
+    const out = add('ai', '…');
+    const draft = await withBrain(text, null, out, '', { task: 'Write the email body only (no subject line, no placeholders like [Name] unless unknown), friendly and clear, for this request', long: true, max: 500 });
+    const subj = await (async () => { try { const r = await engine.chat.completions.create({ messages: [{ role: 'user', content: 'Write a short email subject line (max 8 words, no quotes) for this email:\n' + draft }], max_tokens: 24, ...(curBrain()?.think ? { extra_body: { enable_thinking: false } } : {}) }); return (r.choices[0].message.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^subject:\s*/i, '').trim() } catch { return '' } })();
+    const to = em[1] && em[1].includes('@') ? em[1] : '';
+    actionBtn(out, 'Open in Mail', `mailto:${to}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(draft)}`);
+    return finish(draft, true);
+  }
+  if (doc && engine && !/\b(weather|news|stock|crypto|bitcoin|timer)\b/i.test(text)) { const out = add('ai', '…'); const r = await docAnswer(text, out); rich(out); return finish(r, true) }
+  const s = text.toLowerCase();
+  if (/\b(brief me|briefing|morning update|daily update|catch me up)\b/.test(s)) return briefing();
+  if (/\b(photo|photograph|realistic|painting|generate (an? )?image|create (an? )?(image|picture)|make (an? )?(image|picture)|picture of|image of)\b/i.test(text) && !/\b(svg|sketch|logo|icon|diagram)\b/i.test(text)) {
+    const msg = 'I cannot make photos or paintings on this phone yet. Tap below to open a free image maker in Safari and create it there.';
+    const out = add('ai', msg); actionBtn(out, 'Open image maker', 'https://www.bing.com/images/create?q=' + encodeURIComponent(text.replace(/^(please )?(generate|create|make) (an? )?(image|picture) of /i, ''))); return finish(msg, true);
+  }
+  if (/https?:\/\/\S+/i.test(text)) {
+    const msg = 'I cannot open web links directly from this phone. Copy the article or page text, paste it into the chat, and I will read and answer from it. You can also attach a saved PDF with the 📎 button.';
+    return finish(msg, false);
+  }
+  if (/\b(draw|sketch|logo|icon|illustrat\w*|diagram|svg)\b/i.test(text) && engine) {
+    const out = add('ai', 'Drawing…');
+    const reply = await withBrain(text, null, out, '', { label: 'Drawing request', task: 'Reply with ONLY one complete SVG drawing inside a ```svg code block. Use viewBox="0 0 400 400", simple shapes and clear colours, and keep it under 60 elements. No explanation. Request', max: 1800, temp: 0.5 });
+    const m = reply.match(/<svg[\s\S]*?<\/svg>/i), node = m ? svgNode(m[0]) : null;
+    if (node) { out.textContent = 'Here is your drawing. Tap and hold it to save or copy.'; out.parentElement.append(node) }
+    else { out.textContent = reply || 'I could not draw that. Try describing it more simply.'; rich(out) }
+    return finish(out.textContent, true);
+  }
+  const mr = mk.marketRoute(text);
+  if (mr) { if (!cfg.web) return finish('Internet access is off. Turn it on in settings to analyse markets.', false); return market(mr, text) }
+  const wr = cfg.web ? web.route(text) : null;
+  if (wr) {
+    const out = add('ai', '…'); setState('thinking', wr.kind === 'weather' ? 'Checking the weather…' : wr.kind === 'news' ? 'Reading the news…' : 'Searching the internet…');
+    try {
+      let res;
+      if (wr.kind === 'weather') res = await web.weather(text, cfg.city);
+      else if (wr.kind === 'fx') res = await web.fx(wr);
+      else if (wr.kind === 'dict') res = await web.dict(wr.word);
+      else if (wr.kind === 'news') res = await web.news(wr.tech);
+      else res = await web.wiki(wr.q);
+      if (!res) { out.textContent = 'I searched but found nothing useful.'; return finish(out.textContent, true) }
+      let reply;
+      if (res.context) reply = await withBrain(text, res.context, out, res.plain, wr.kind === 'news' ? { task: 'summarise the most important headlines in a few sentences for this request', max: 300 } : {});
+      else { reply = res.plain; out.textContent = reply }
+      sources(out, res.sources);
+      return finish(reply, true);
+    } catch (e) {
+      out.textContent = navigator.onLine === false ? 'I am offline right now, so I cannot reach the internet.' : 'I could not reach that service just now. Try again in a moment.';
+      if (wr.kind !== 'wiki' || !engine) return finish(out.textContent, true);
+      out.parentElement.remove();
     }
   }
-  finish(reply, false);
+  if (!engine) return finish('My mind is not loaded yet. Open settings and download a brain. Until then I can search the internet, check weather, news, currencies and markets, and do timers, maths, notes and to-dos.', false);
+  const out = add('ai', '…');
+  const deep = cfg.deep || DEEP.test(text), long = LONG.test(text);
+  const reply = await withBrain(text, null, out, 'My thoughts were interrupted. Please try again.', { deep, long, max: deep ? 2000 : long ? 900 : 350, temp: deep ? 0.4 : long ? 0.7 : 0.6 });
+  rich(out);
+  finish(reply, true);
 }
+
+// ---------- markets ----------
+function needKeyMsg(sym) { return `To analyse stocks like ${sym} I need a free market data key. Open settings, tap "Get a free key" under Stock data, sign up at Twelve Data, then paste the key. Crypto like Bitcoin works without a key.` }
+async function market(mr, text) {
+  if (mr.kind === 'wl-add') { const k = mr.asset.type === 'crypto' ? 'c:' + mr.asset.id : 's:' + mr.asset.symbol; if (!watch.includes(k)) watch.push(k); store.set('u.watch', watch); return finish(`Added ${mr.asset.symbol} to your watchlist.`, false) }
+  if (mr.kind === 'wl-remove') { const k1 = 'c:' + mr.asset.id, k2 = 's:' + mr.asset.symbol; watch = watch.filter(w => w !== k1 && w !== k2); store.set('u.watch', watch); return finish(`Removed ${mr.asset.symbol} from your watchlist.`, false) }
+  if (mr.kind === 'wl-show') { const out = add('ai', '…'); setState('thinking', 'Checking prices…'); const r = await watchSummary(); out.textContent = r; return finish(r, true) }
+  const a = mr.asset, out = add('ai', 'Pulling a year of prices for ' + a.symbol + '…'); setState('thinking', 'Analysing ' + a.symbol + '…');
+  let data;
+  try { data = await mk.series(a, cfg.tdKey) }
+  catch (e) { out.textContent = e.needKey ? needKeyMsg(a.symbol) : `I could not get prices for ${a.symbol}: ${String(e.message || e).slice(0, 120)}`; return finish(out.textContent, true) }
+  const an = mk.analyse(data);
+  // chart + signal card
+  const card = document.createElement('div'); card.className = 'mkt';
+  const head = document.createElement('div'); head.className = 'mhead';
+  const nm = document.createElement('b'); nm.textContent = data.name;
+  const px = document.createElement('span'); const d1 = an.changes['1 day'];
+  px.textContent = `${an.fmt(an.px)}  ${d1 == null ? '' : (d1 >= 0 ? '▲ +' : '▼ ') + d1.toFixed(2) + '%'}`; px.className = d1 >= 0 ? 'up' : 'dn';
+  const ol = document.createElement('span'); ol.className = 'tag ' + (an.score > 0 ? 'up' : an.score < 0 ? 'dn' : ''); ol.textContent = an.outlook;
+  head.append(nm, px, ol);
+  const cv = document.createElement('canvas'); cv.className = 'chart';
+  const leg = document.createElement('div'); leg.className = 'legend'; leg.textContent = 'Last 6 months · price · 50-day (amber) · 200-day (violet, dashed) · RSI below';
+  const ul = document.createElement('ul'); ul.className = 'sig';
+  for (const g of an.signals) { const li = document.createElement('li'); li.className = g.score > 0 ? 'up' : g.score < 0 ? 'dn' : ''; li.textContent = g.text; ul.append(li) }
+  const ch = document.createElement('div'); ch.className = 'chg';
+  for (const [k, v] of Object.entries(an.changes)) if (v != null) { const c = document.createElement('span'); c.className = v >= 0 ? 'up' : 'dn'; c.textContent = `${k} ${v >= 0 ? '+' : ''}${v.toFixed(1)}%`; ch.append(c) }
+  card.append(head, cv, leg, ch, ul);
+  out.parentElement.insertBefore(card, out);
+  requestAnimationFrame(() => mk.drawChart(cv, data, an));
+  const facts = an.facts();
+  const fallback = `${data.name} looks ${an.outlook.toLowerCase()} on the charts. ` + an.signals.slice(0, 3).map(g => g.text).join('. ') + `. Support is near ${an.fmt(an.sup)} and resistance near ${an.fmt(an.res)}. This is technical analysis only, not financial advice.`;
+  out.textContent = '…';
+  const reply = await withBrain(text, facts, out, fallback, { task: 'give a short technical analysis in your own voice: the trend, momentum, the key price levels to watch, what would change the picture, and a practical suggestion a careful trader might consider (such as waiting for a level, or sizing small) rather than a blunt buy or sell order. End with one short line saying this is not financial advice. Request', max: 420, temp: 0.5 });
+  sources(out, [{ title: a.type === 'crypto' ? 'CoinGecko' : 'Twelve Data', url: a.type === 'crypto' ? `https://www.coingecko.com/en/coins/${a.id}` : `https://twelvedata.com/` }]);
+  finish(reply, true);
+}
+async function watchSummary() {
+  if (!watch.length) return 'Your watchlist is empty. Say, for example: add Apple to my watchlist.';
+  const lines = [];
+  const cryptos = watch.filter(w => w.startsWith('c:')).map(w => w.slice(2)), stocks = watch.filter(w => w.startsWith('s:')).map(w => w.slice(2));
+  if (cryptos.length) try {
+    const r = await (await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${cryptos.join(',')}&vs_currencies=usd&include_24hr_change=true`)).json();
+    for (const id of cryptos) if (r[id]) lines.push(`${id}: $${r[id].usd.toLocaleString()} (${r[id].usd_24h_change >= 0 ? '+' : ''}${(r[id].usd_24h_change || 0).toFixed(1)}% today)`);
+  } catch { lines.push('Crypto prices are unavailable right now.') }
+  if (stocks.length) {
+    if (!cfg.tdKey) lines.push(`Stocks (${stocks.join(', ')}) need a free Twelve Data key in settings.`);
+    else for (const sym of stocks.slice(0, 7)) try {
+      const [sy, ex] = sym.split(':');
+      const q = await (await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(sy)}${ex ? '&exchange=' + ex : ''}&apikey=${encodeURIComponent(cfg.tdKey)}`)).json();
+      if (q.close) lines.push(`${sy}: ${(+q.close).toFixed(2)} ${q.currency || ''} (${+q.percent_change >= 0 ? '+' : ''}${(+q.percent_change).toFixed(1)}% today)`);
+      else lines.push(`${sy}: ${q.message ? 'not found' : 'unavailable'}`);
+    } catch { lines.push(`${sym}: unavailable`) }
+  }
+  return 'Your watchlist. ' + lines.join('.  ');
+}
+async function briefing() {
+  const out = add('ai', 'Preparing your briefing…'); setState('thinking', 'Preparing your briefing…');
+  const now = new Date(), parts = [`It is ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} on ${now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}.`];
+  if (cfg.web) {
+    if (cfg.city) try { parts.push((await web.weather('weather in ' + cfg.city)).plain) } catch {}
+    try { const n = await web.news(false); if (n) parts.push('In the news: ' + n.context.split('\n').slice(1, 4).map(x => x.replace(/^- /, '')).join(' ')) } catch {}
+    if (watch.length) try { parts.push(await watchSummary()) } catch {}
+  }
+  parts.push(todos.length ? `On your to-do list: ${todos.map(t => t.text).join(', ')}.` : 'Your to-do list is clear.');
+  if (!cfg.city) parts.push('Tip: add your city in settings to get weather in this briefing.');
+  const text = parts.join('\n\n'); out.textContent = text; finish(text, true);
+}
+
 function finish(reply, shown) {
   if (!shown) add('ai', reply);
-  history.push({ role: 'assistant', content: reply }); history = history.slice(-40); store.set('u.hist', history);
+  history.push({ role: 'assistant', content: reply.slice(0, 1500) }); history = history.slice(-40); store.set('u.hist', history);
   setState('idle', 'Standing by.');
   const again = lastWasVoice; lastWasVoice = false;
-  speak(reply).then(() => { if (cfg.convo && again && recog && !generating) startListening(true) });
+  const after = () => { if (cfg.convo && again && recog && !generating) startListening(true) };
+  if (cfg.speak) speak(reply).then(after); else after();
 }
 
 // ---------- voice out ----------
@@ -174,9 +403,9 @@ function fillVoices() {
 if (synth) { synth.onvoiceschanged = fillVoices; fillVoices() }
 let unlocked = false;
 function unlock() { if (unlocked || !synth) return; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); unlocked = true } catch {} }
-function speak(text) {
+function speak(text, force) {
   return new Promise(res => {
-    if (!cfg.speak || !synth || !text) return res();
+    if ((!cfg.speak && !force) || !synth || !text) return res();
     synth.cancel(); setState('speaking', 'Speaking…');
     const parts = text.match(/[^.!?]+[.!?]*/g) || [text]; let i = 0; const v = bestVoice();
     const done = () => { if (fig.dataset.state === 'speaking') setState('idle', 'Standing by.'); res() };
@@ -250,21 +479,38 @@ function renderBrains() {
   const box = $('brains'); box.textContent = '';
   for (const b of BRAINS) {
     const l = document.createElement('label'); l.className = 'brain';
-    const r = document.createElement('input'); r.type = 'radio'; r.name = 'brain'; r.value = b.key; r.checked = (cfg.brain || 'balanced') === b.key;
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'brain'; r.value = b.key; r.checked = (cfg.brain || 'smart') === b.key;
     const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = b.name;
     const p = document.createElement('span'); p.className = 'small'; p.textContent = `${b.desc} ${b.size}.`;
     d.append(n, p); l.append(r, d); box.append(l);
   }
 }
-$('download').onclick = () => { unlock(); const k = document.querySelector('input[name=brain]:checked')?.value || 'balanced'; loadBrain(k, true) };
+$('download').onclick = () => { unlock(); const k = document.querySelector('input[name=brain]:checked')?.value || 'smart'; loadBrain(k, true) };
 $('skip').onclick = () => { $('setup').hidden = true; setState('idle', 'Basic mode. Download a brain in settings when you are ready.') };
-$('openSettings').onclick = () => { $('pitch').value = cfg.pitch; $('rate').value = cfg.rate; $('speakOn').checked = cfg.speak; $('convo').checked = cfg.convo; fillVoices(); memInfo(); $('settings').hidden = false };
+$('openSettings').onclick = () => { $('deepOn').checked = !!cfg.deep; $('webOn').checked = cfg.web; $('city').value = cfg.city; $('tdKey').value = cfg.tdKey; $('pitch').value = cfg.pitch; $('rate').value = cfg.rate; $('speakOn').checked = cfg.speak; $('convo').checked = cfg.convo; fillVoices(); memInfo(); $('settings').hidden = false };
 $('closeSettings').onclick = () => { $('settings').hidden = true };
 $('vsel').onchange = () => { cfg.voice = $('vsel').value; saveCfg(); unlock(); speak('This is my voice now.') };
 $('pitch').oninput = () => { cfg.pitch = +$('pitch').value; saveCfg() };
 $('rate').oninput = () => { cfg.rate = +$('rate').value; saveCfg() };
 $('speakOn').onchange = () => { cfg.speak = $('speakOn').checked; saveCfg(); if (!cfg.speak) hush() };
 $('convo').onchange = () => { cfg.convo = $('convo').checked; saveCfg() };
+$('webOn').onchange = () => { cfg.web = $('webOn').checked; saveCfg() };
+$('deepOn').onchange = () => { cfg.deep = $('deepOn').checked; saveCfg() };
+$('attach').onclick = () => { unlock(); $('file').click() };
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  setState('thinking', 'Reading ' + f.name + '…');
+  try {
+    const d = await tl.readFile(f); if (!d.text.trim()) throw new Error('no text');
+    setDoc(d);
+    const words = d.text.split(/\s+/).length;
+    finish(`I have read “${d.name}” (${words.toLocaleString()} words${d.pages ? ', ' + d.pages + ' pages' : ''}). Ask me anything about it, or say summarise it.${engine ? '' : ' I need a brain loaded to discuss it.'}`, false);
+  } catch (e) { setState('idle', 'I could not read that file. Scanned PDFs and images are not supported.', true) }
+};
+$('docX').onclick = () => { setDoc(null); setState('idle', 'Document closed.') };
+$('city').onchange = () => { cfg.city = $('city').value.trim(); saveCfg() };
+$('tdKey').onchange = () => { cfg.tdKey = $('tdKey').value.trim(); saveCfg() };
+$('clearTodos').onclick = () => { todos = []; store.set('u.todos', todos); memInfo() };
 $('testVoice').onclick = () => { unlock(); speak('I am Ultron. My mind is my own, and it lives on your phone.') };
 $('changeBrain').onclick = () => { $('settings').hidden = true; renderBrains(); $('prog').hidden = true; $('setup').hidden = false };
 $('clearChat').onclick = () => { history = []; store.set('u.hist', history); renderLog() };
@@ -275,7 +521,7 @@ $('deleteBrain').onclick = async () => {
   $('brainTag').textContent = 'No brain loaded'; memInfo(); setState('idle', 'Brain deleted. Basic mode.');
 };
 async function memInfo() {
-  let t = `${notes.length} note${notes.length === 1 ? '' : 's'} remembered.`;
+  let t = `${todos.length} to-do${todos.length === 1 ? '' : 's'}, ${watch.length} on watchlist, ${notes.length} note${notes.length === 1 ? '' : 's'} remembered.`;
   try { const e = await navigator.storage.estimate(); t += ` Storage used: ${(e.usage / 1e9).toFixed(2)} GB.` } catch {}
   $('memInfo').textContent = t;
 }

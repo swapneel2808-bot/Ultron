@@ -64,12 +64,33 @@ button{font:600 16px -apple-system,system-ui,sans-serif;cursor:pointer}
 .grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center}
 input[type=range]{width:100%;accent-color:var(--cy)}
 label.chk{display:flex;gap:10px;align-items:center}
+.who{display:flex;align-items:center;gap:6px}
+.who .spk:first-of-type{margin-left:auto}.who .spk+.spk{margin-left:0}
+.msg pre{background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;margin:8px 0}
+.act.run{background:var(--em);margin-top:4px}
+.runout{white-space:pre-wrap;font:13px/1.4 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.4);border-radius:8px;padding:8px;margin-top:6px}
+.drawing{display:block;width:100%;max-width:360px;height:auto;margin:8px 0;background:#fff;border-radius:12px;padding:6px}
+.act{display:block;width:max-content;max-width:100%;margin-top:10px;background:var(--cy);color:#1a0000;font-weight:700;border-radius:12px;padding:10px 16px;text-decoration:none}
+.docchip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--em);color:var(--em);border-radius:12px;padding:6px 6px 6px 12px;font-size:14px}
+.docchip button{background:none;border:0;color:var(--em);font-size:18px;min-width:40px;min-height:36px}
+#attach{min-width:48px;padding:0;font-size:20px}
+.spk{margin-left:auto;background:none;border:0;font-size:15px;min-width:36px;min-height:28px;opacity:.75;cursor:pointer}
+.src{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.src a{font-size:12px;color:var(--em);border:1px solid rgba(255,176,32,.4);border-radius:99px;padding:3px 9px;text-decoration:none}
+.ai:has(.mkt){max-width:100%;width:100%}
+.mkt{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.mhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}.mhead b{font-size:17px}
+.chart{width:100%;height:240px;display:block;background:rgba(0,0,0,.25);border-radius:10px}
+.legend{font-size:12px;color:var(--dim)}
+.chg{display:flex;flex-wrap:wrap;gap:6px}.chg span{font-size:12px;border-radius:99px;padding:2px 8px;background:rgba(255,255,255,.05);white-space:nowrap}
+.tag{font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;border:1px solid currentColor}
+.up{color:#3ddc84}.dn{color:#ff6b6b}
+ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}ul.sig li{color:var(--ink)}ul.sig li.up::marker{color:#3ddc84}ul.sig li.dn::marker{color:#ff6b6b}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div><h1>ULTRON</h1><div class="small">Runs on your phone. No cloud brain.</div></div>
+    <div><h1>ULTRON</h1><div class="small">His mind runs on your phone.</div></div>
     <div class="row"><span class="brainTag" id="brainTag">No brain loaded</span><button class="icon" id="openSettings" aria-label="Settings">⚙︎</button></div>
   </header>
 
@@ -92,7 +113,8 @@ label.chk{display:flex;gap:10px;align-items:center}
     <p class="small" style="margin:0 0 6px">Tap the 🎤 on your keyboard and speak. I send it when you pause.</p>
     <textarea id="dq" rows="2" placeholder="Your words appear here…"></textarea>
   </div>
-  <form id="f"><input type="text" id="q" placeholder="Or type to Ultron…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="go" id="send">Send</button></form>
+  <div class="docchip" id="docChip" hidden><span id="docName"></span><button type="button" id="docX" aria-label="Close document">✕</button></div>
+  <form id="f"><button type="button" class="ghost" id="attach" aria-label="Attach a document" title="Attach PDF or text file">📎</button><input type="file" id="file" accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.log,.js,.py,application/pdf,text/*" hidden><input type="text" id="q" placeholder="Ask Ultron anything…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="go" id="send">Send</button></form>
 </div>
 
 <!-- First run / brain setup -->
@@ -119,10 +141,18 @@ label.chk{display:flex;gap:10px;align-items:center}
     </div>
     <div class="row"><button class="ghost" id="testVoice">Test voice</button></div>
     <p class="small">For a more human voice: iPhone Settings → Accessibility → Spoken Content → Voices → English, and download an “Enhanced” or “Premium” voice. Then pick it here.</p>
-    <label class="chk"><input type="checkbox" id="speakOn"> Ultron speaks his replies</label>
+    <label class="chk"><input type="checkbox" id="speakOn"> Read every reply aloud automatically (off: tap 🔊 on a message to hear it)</label>
     <label class="chk"><input type="checkbox" id="convo"> Keep listening after each reply</label>
     <hr style="border:0;border-top:1px solid var(--line);width:100%">
-    <div class="row"><button class="ghost" id="changeBrain">Change brain</button><button class="ghost" id="clearChat">Clear conversation</button><button class="ghost" id="clearNotes">Forget notes</button></div>
+    <label class="chk"><input type="checkbox" id="deepOn"> Deep thinking for every question (slower, smarter; Smart and Genius brains)</label>
+    <label class="chk"><input type="checkbox" id="webOn"> Internet access (search, news, weather, markets)</label>
+    <div class="grid">
+      <label for="city">Your city</label><input type="text" id="city" placeholder="e.g. Mumbai, for weather and briefings" autocomplete="address-level2">
+      <label for="tdKey">Stock data key</label><input type="text" id="tdKey" placeholder="Paste free Twelve Data key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <p class="small">Stocks need a free key: <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--em)">Get a free key at Twelve Data</a>, then copy the API key from your dashboard and paste it above. Crypto, news, weather and search need no key. Ultron's analysis is educational, not financial advice.</p>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <div class="row"><button class="ghost" id="changeBrain">Change brain</button><button class="ghost" id="clearChat">Clear conversation</button><button class="ghost" id="clearNotes">Forget notes</button><button class="ghost" id="clearTodos">Clear to-dos</button></div>
     <button class="ghost" id="deleteBrain">Delete downloaded brain (frees storage)</button>
     <p class="small" id="memInfo"></p>
     <button class="talk" id="closeSettings">Done</button>
