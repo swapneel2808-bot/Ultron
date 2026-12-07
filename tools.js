@@ -78,6 +78,7 @@ export function icsURL(ev) {
 const APPS = { youtube: 'https://www.youtube.com/', instagram: 'https://www.instagram.com/', whatsapp: 'https://wa.me/', spotify: 'https://open.spotify.com/', maps: 'https://maps.apple.com/', gmail: 'https://mail.google.com/', twitter: 'https://x.com/', x: 'https://x.com/', netflix: 'https://www.netflix.com/', amazon: 'https://www.amazon.com/', facebook: 'https://www.facebook.com/', linkedin: 'https://www.linkedin.com/', reddit: 'https://www.reddit.com/', chatgpt: 'https://chatgpt.com/', claude: 'https://claude.ai/' };
 export function action(text) {
   const s = text.trim(), low = s.toLowerCase(); let m;
+  if (/^(?:text|message|call|ring) (?:me|you|us|it|this)\b|^play .*\bwith me\b|^(?:lets? )?play (?:a )?(?:game|quiz|chess)\b/i.test(s)) return null;
   if ((m = s.match(/^(?:text|message|sms|send (?:a )?(?:text|message) to)\s+(\+?[\d\s-]{6,}|\w+)(?:\s+(?:that|saying|and say|to say)?\s*(.+))?$/i))) {
     const num = /\d/.test(m[1]) ? m[1].replace(/[\s-]/g, '') : '', body = (m[2] || '').trim();
     return { say: num ? `Message to ${num} is ready. Tap to open Messages and send it.` : `Message ready${body ? ': “' + body + '”' : ''}. Tap to open Messages, pick ${m[1]} and send.`, btn: 'Open Messages', url: `sms:${num}${body ? '&body=' + encodeURIComponent(body) : ''}` };

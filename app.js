@@ -21,13 +21,25 @@ let todos = store.get('u.todos', []), watch = store.get('u.watch', []), knowledg
 const saveCfg = () => store.set('u.cfg', cfg);
 
 // ---------- brains ----------
+const PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const BRAINS = [
-  { key: 'fast', name: 'Fast', base: 'Qwen2.5-0.5B-Instruct', size: '≈ 0.4 GB download', desc: 'Very quick, simple thinking. For older iPhones.' },
-  { key: 'lite', name: 'Lite', base: 'Llama-3.2-1B-Instruct', size: '≈ 0.7 GB download', desc: 'The brain you have now. Works on most iPhones.' },
-  { key: 'smart', name: 'Smart (recommended)', base: 'Qwen3.5-2B', size: '≈ 1.3 GB download', desc: 'Much smarter: better reasoning, maths and analysis. Best on iPhone 15 or newer.', think: true },
-  { key: 'genius', name: 'Genius', base: 'Qwen3.5-4B', size: '≈ 2.4 GB download', desc: 'Smartest. Needs an iPhone 16 Pro, 17 or newer; may crash on others.', think: true },
+  { key: 'tiny', name: 'Tiny', base: 'SmolLM2-360M-Instruct', size: 'Smallest download', desc: 'Very simple answers, but uses the least memory. Use it if the others crash.' },
+  { key: 'fast', name: 'Fast', base: 'Qwen2.5-0.5B-Instruct', size: '≈ 0.4 GB download', desc: 'Quick, simple thinking. For older iPhones.' },
+  { key: 'lite', name: 'Lite (recommended)', base: 'Llama-3.2-1B-Instruct', size: '≈ 0.7 GB download', desc: 'The best balance for an iPhone.' },
+  { key: 'smart', name: 'Smart', base: 'Qwen3.5-2B', size: '≈ 1.3 GB download', desc: 'Smarter, but needs over 2 GB of memory. Safari often closes the page on iPhones.', think: true },
+  { key: 'genius', name: 'Genius', base: 'Qwen3.5-4B', size: '≈ 2.4 GB download', desc: 'Needs almost 4 GB of memory. For computers; expect a crash on a phone.', think: true },
 ];
-let engine = null, f16 = true, generating = false;
+const smaller = key => BRAINS[Math.max(0, BRAINS.findIndex(b => b.key === key) - 1)].key;
+let loading = false;
+// Safari kills a page that uses too much memory without any error. While the brain works we leave a
+// marker; if it is still there on the next start, the page was killed and we must not load that brain again.
+let marker = null;
+const mark = v => { marker = v; store.set('u.busy', v) };
+const unmark = () => mark(null);
+const pauseMark = () => store.set('u.busy', null);
+addEventListener('pagehide', pauseMark);
+document.addEventListener('visibilitychange', () => store.set('u.busy', document.hidden ? null : marker));
+let engine = null, f16 = true, generating = false, stopAsked = false, busy = false;
 
 function modelId(b) { return `${b.base}-${f16 ? 'q4f16_1' : 'q4f32_1'}-MLC` }
 const brainOf = key => BRAINS.find(b => b.key === key);
@@ -57,13 +69,19 @@ function systemPrompt() {
   return s;
 }
 
+const ctxSize = () => cfg.safe ? 2048 : 4096;
 async function loadBrain(key, fromSetup) {
   const b = brainOf(key); if (!b) return false;
+  if (loading) return false;
+  loading = true;
   const id = modelId(b);
+  let lock = null; try { lock = await navigator.wakeLock.request('screen') } catch {} // a sleeping screen kills the download
   $('prog').hidden = false; $('download').disabled = true;
   setState('thinking', 'Loading ' + b.name.replace(' (recommended)', '') + ' brain…');
   try {
-    if (engine) { try { await engine.unload() } catch {} engine = null }
+    if (engine) { const old = engine; engine = null; try { await old.unload() } catch {} }
+    if (eyes) { const old = eyes; eyes = null; $('eyesBtn').hidden = false; try { await old.unload() } catch {} } // one model at a time
+    mark({ key, at: 'load' });
     engine = await webllm.CreateMLCEngine(id, {
       initProgressCallback: r => {
         const pct = Math.round((r.progress || 0) * 100);
@@ -71,7 +89,7 @@ async function loadBrain(key, fromSetup) {
         $('progT').textContent = (r.text || '').replace(/\[.*?\]\s*/, '').slice(0, 160);
         if (!fromSetup) setState('thinking', 'Waking up… ' + pct + '%');
       }
-    });
+    }, { context_window_size: ctxSize() });
     cfg.brain = key; saveCfg();
     $('brainTag').textContent = b.name.replace(' (recommended)', '') + ' brain · offline';
     $('setup').hidden = true;
@@ -80,11 +98,12 @@ async function loadBrain(key, fromSetup) {
   } catch (e) {
     engine = null;
     const m = String(e && e.message || e);
-    const oom = /memory|OOM|allocate|device lost|lost/i.test(m);
-    setState('idle', oom ? 'Not enough memory for that brain. Choose a smaller one.' : 'Could not load the brain: ' + m.slice(0, 140), true);
-    $('progT').textContent = oom ? 'This phone ran out of memory. Pick “Fast”.' : m.slice(0, 200);
+    const oom = /memory|OOM|allocate|device.*lost|lost.*device/i.test(m), net = /fetch|network|load failed|cache\.add|connection/i.test(m), full = /quota|storage.*full/i.test(m);
+    const say = full ? 'There is not enough free storage on this phone for that brain.' : oom ? `This phone ran out of memory. Try the ${brainOf(smaller(key)).name.replace(' (recommended)', '')} brain.` : net ? 'The download was interrupted. Check your connection and tap Download again; it continues where it stopped.' : 'Could not load the brain: ' + m.slice(0, 160);
+    renderBrains(oom ? smaller(key) : key); $('setup').hidden = false;
+    setState('idle', say, true); $('progT').textContent = say;
     return false;
-  } finally { $('download').disabled = false }
+  } finally { loading = false; unmark(); $('download').disabled = false; try { lock && lock.release() } catch {} }
 }
 
 // ---------- UI helpers ----------
@@ -135,21 +154,42 @@ function beep() { try { const c = new (window.AudioContext || window.webkitAudio
 
 // ---------- thinking ----------
 const curBrain = () => brainOf(cfg.brain);
+// The brain refuses any prompt longer than its context window, so trim to fit: oldest chat first, then the text itself.
+const estTok = t => { let n = 0; for (const ch of t) n += ch.charCodeAt(0) < 128 ? 0.34 : 1.6; return Math.ceil(n) + 8 };
+function cutTo(t, tokens) { // keep the start and the end (the end holds the actual question)
+  if (estTok(t) <= tokens) return t;
+  let a = 0, b = Math.floor(t.length / 2);
+  const join = n => t.slice(0, n) + '\n…\n' + t.slice(t.length - Math.min(n, 600));
+  while (a < b) { const m = (a + b + 1) >> 1; estTok(join(m)) <= tokens ? a = m : b = m - 1 }
+  return join(a);
+}
+function fit(sys, prior, content, want) {
+  const win = ctxSize() - 64, max = Math.min(want, Math.floor(win * 0.45));
+  let room = win - max;
+  sys = cutTo(sys, Math.floor(room * 0.5)); room -= estTok(sys);
+  content = cutTo(content, room); room -= estTok(content);
+  const keep = [];
+  for (let i = prior.length - 1; i >= 0; i--) { const c = estTok(prior[i].content); if (c > room) break; room -= c; keep.unshift(prior[i]) }
+  while (keep.length && keep[0].role !== 'user') keep.shift();
+  return { messages: [{ role: 'system', content: sys }, ...keep, { role: 'user', content }], max_tokens: max };
+}
+// Tidy markdown, but never touch code inside ``` (that would break Python's ** and # and __init__)
+const tidy = t => t.split('```').map((x, i) => i % 2 ? x : x.replace(/\*\*|__|^#+\s/gm, '')).join('```');
+const noThink = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^[\s\S]*<\/think>/, '');
 async function think(userText, context, out, opts = {}) {
   const prior = history.slice(-11, -1);
   const label = opts.label || 'Information from the internet';
   let content = context ? `${label}:\n${context}\n\nUsing that information, ${opts.task || 'answer'}: ${userText}` : (opts.task ? `${opts.task}: ${userText}` : userText);
   if (opts.long) content += '\n\n(Give a complete, well-structured answer. Use line breaks and numbered points where helpful, no markdown symbols like ** or #. Put any code inside triple backticks.)';
   if (opts.deep && !curBrain()?.think) content += '\n\nThink it through step by step, then give the final answer on its own line starting with "Answer:".';
-  const msgs = [{ role: 'system', content: systemPrompt() }, ...prior, { role: 'user', content }];
-  const req = { messages: msgs, stream: true, temperature: opts.temp ?? 0.6, max_tokens: opts.max || 350 };
+  const req = { ...fit(systemPrompt(), prior, content, opts.max || 350), stream: true, temperature: opts.temp ?? 0.6 };
   if (curBrain()?.think) req.extra_body = { enable_thinking: !!opts.deep };
   let raw = '', shown = '';
   const stream = await engine.chat.completions.create(req);
   for await (const ch of stream) {
     raw += ch.choices[0]?.delta?.content || '';
     const inThink = /<think>(?![\s\S]*<\/think>)/.test(raw);
-    shown = raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\*\*|__|^#+\s/gm, '').trimStart();
+    shown = tidy(noThink(raw)).trimStart();
     out.textContent = shown || (inThink ? `Thinking deeply… (${raw.split(/\s+/).length} words of reasoning)` : '…'); log.scrollTop = log.scrollHeight;
   }
   return shown.trim();
@@ -173,9 +213,11 @@ function rich(out) {
 // Run JavaScript or HTML in a locked-down frame (no access to the app, your files or the network)
 function runCode(lang, code, box) {
   box.hidden = false; box.textContent = 'Running…';
-  const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts'); fr.hidden = true;
+  const fr = document.createElement('iframe'); fr.setAttribute('sandbox', 'allow-scripts');
   const wrap = lang === 'html' ? code : `<script>const L=(...a)=>parent.postMessage({ultron:a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' ')},'*');console.log=L;console.error=L;console.warn=L;window.onerror=(m)=>{L('Error: '+m);};try{\n${code}\n}catch(e){L('Error: '+e.message)}<\/script>`;
-  fr.srcdoc = wrap; box.append(fr);
+  fr.srcdoc = wrap;
+  if (lang === 'html') { fr.style.cssText = 'width:100%;height:320px;border:0;border-radius:8px;background:#fff'; box.textContent = ''; box.append(fr); return } // show the page
+  fr.style.cssText = 'position:fixed;width:1px;height:1px;left:-9px;top:0;border:0;opacity:0'; document.body.append(fr);
   const lines = [];
   const onMsg = e => { if (e.source !== fr.contentWindow || !e.data || typeof e.data.ultron !== 'string') return; lines.push(e.data.ultron); box.textContent = lines.join('\n') };
   window.addEventListener('message', onMsg);
@@ -210,10 +252,27 @@ function sources(out, list) {
 }
 async function withBrain(userText, context, out, fallback, opts) {
   if (!engine) { out.textContent = fallback; return fallback }
-  generating = true; $('send').textContent = 'Stop'; setState('thinking', 'Thinking…');
-  try { const r = await think(userText, context, out, opts); return r || fallback }
-  catch (e) { if (/lost/i.test(String(e))) engine = null; out.textContent = fallback; return fallback }
-  finally { generating = false; $('send').textContent = 'Send' }
+  generating = true; stopAsked = false; $('send').textContent = 'Stop'; setState('thinking', 'Thinking…');
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        mark({ key: cfg.brain, at: 'think' });
+        const r = await think(userText, context, out, opts);
+        if (!r) out.textContent = fallback;
+        return r || fallback;
+      } catch (e) {
+        const m = String(e && e.message || e); console.error('Ultron brain:', e);
+        const dead = /lost|dispos|not loaded|destroyed|unload|mapAsync|GPU/i.test(m);
+        if (dead && !attempt && !stopAsked) { // iOS drops the GPU when the app sits in the background: wake the brain and retry
+          out.textContent = 'Waking up…';
+          if (await loadBrain(cfg.brain, false)) { setState('thinking', 'Thinking…'); continue }
+        }
+        if (dead) engine = null;
+        const msg = fallback || 'Something went wrong in my brain: ' + m.slice(0, 160);
+        out.textContent = msg; return msg;
+      }
+    }
+  } finally { unmark(); generating = false; $('send').textContent = 'Send' }
 }
 
 // ---------- teach mode: facts the user teaches are saved on the phone and used in answers ----------
@@ -224,7 +283,7 @@ function bestKnow(q) { let best = null, bs = 0; for (const k of knowledge) { con
 function saveKnow() { knowledge = knowledge.slice(-300); store.set('u.know', knowledge) }
 function teach(text) {
   const s = text.trim(); let m;
-  if ((m = s.match(/^(?:please )?(?:teach you|teach|learn that|learn this|learn|you should know|note for you)[:,]?\s+(.+)$/i))) {
+  if ((m = s.match(/^(?:please )?(?:teach you|teach(?! (?:me|us|yourself)\b)|learn that|learn this|learn(?! (?:how|about)\b)|you should know|note for you)[:,]?\s+(.+)$/i))) {
     const fact = m[1].trim().replace(/[.]+$/, '');
     if (fact.length < 3) return 'Tell me a little more so I can learn it.';
     knowledge.push({ text: fact, at: Date.now() }); saveKnow();
@@ -253,13 +312,16 @@ function lists(text) {
 
 let eyes = null, pendingImg = null;
 async function loadEyes() {
-  $('eyesBtn').disabled = true; $('eyesT').textContent = 'Downloading the photo-reading model…';
+  if (loading || busy) return;
+  if (PHONE && !confirm('Photo reading needs about 4.5 GB of memory. Most iPhones will close the page. It also switches off the current brain. Try anyway?')) return;
+  loading = true; $('eyesBtn').disabled = true; $('eyesT').textContent = 'Downloading the photo-reading model…';
   try {
+    if (engine) { const old = engine; engine = null; $('brainTag').textContent = 'No brain loaded'; try { await old.unload() } catch {} }
     eyes = await webllm.CreateMLCEngine('Phi-3.5-vision-instruct-q4f16_1-MLC', { initProgressCallback: r => { $('eyesT').textContent = 'Downloading… ' + Math.round((r.progress || 0) * 100) + '%' } });
     $('eyesT').textContent = 'Photo reading is ready. Tap 🖼 to attach a photo.'; $('eyesBtn').hidden = true;
     store.set('u.eyes', true);
   } catch (e) { eyes = null; $('eyesT').textContent = 'Could not load it. This needs a newer iPhone with about 4 GB free. ' + String(e && e.message || e).slice(0, 100); }
-  finally { $('eyesBtn').disabled = false }
+  finally { loading = false; $('eyesBtn').disabled = false }
 }
 async function askEyes(text, img) {
   if (!eyes) return finish('I need the photo-reading model first. Open ⚙︎ and tap Download photo reading.', false);
@@ -271,7 +333,7 @@ async function askEyes(text, img) {
   } catch (e) { reply = 'I could not look at that photo. ' + (/memory|lost/i.test(String(e)) ? 'It may be too large for this phone.' : 'Please try again.'); out.textContent = reply }
   finish(reply.trim() || 'I could not see anything in it.', true);
 }
-function photoChip(on) { $('docChip').hidden = !on; if (on) $('docName').textContent = '🖼 Photo attached: ask me about it' }
+function photoChip(on) { if (!on) return setDoc(doc); $('docChip').hidden = false; if (on) $('docName').textContent = '🖼 Photo attached: ask me about it' }
 // Shrink the photo so the phone can handle it
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -286,14 +348,16 @@ async function docAnswer(text, out) {
   const s = text.toLowerCase(), whole = doc.text.length < 9000;
   if (/\b(summar|overview|tl;?dr|key points|main points|gist)/.test(s) && !whole) {
     const cs = tl.chunks(doc.text, 5000).slice(0, 12), notesArr = [];
-    generating = true; $('send').textContent = 'Stop';
+    generating = true; stopAsked = false; $('send').textContent = 'Stop';
     try {
-      for (let i = 0; i < cs.length; i++) {
+      for (let i = 0; i < cs.length && !stopAsked; i++) {
+        mark({ key: cfg.brain, at: 'think' });
         setState('thinking', `Reading part ${i + 1} of ${cs.length}…`); out.textContent = `Reading part ${i + 1} of ${cs.length}…`;
-        const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: 'You summarise text accurately in 3 short sentences. Plain text.' }, { role: 'user', content: cs[i] }], max_tokens: 160, temperature: 0.3, ...(curBrain()?.think ? { extra_body: { enable_thinking: false } } : {}) });
+        const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: 'You summarise text accurately in 3 short sentences. Plain text.' }, { role: 'user', content: cutTo(cs[i], ctxSize() - 400) }], max_tokens: 160, temperature: 0.3, ...(curBrain()?.think ? { extra_body: { enable_thinking: false } } : {}) });
         notesArr.push((r.choices[0].message.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim());
       }
-    } catch { } finally { generating = false; $('send').textContent = 'Send' }
+    } catch (e) { console.error(e) } finally { unmark(); generating = false; $('send').textContent = 'Send' }
+    if (stopAsked || !notesArr.length) { const r = notesArr.join(' ') || 'I could not summarise that. Please try again.'; out.textContent = r; return r }
     return withBrain(text, notesArr.map((n, i) => `Part ${i + 1}: ${n}`).join('\n'), out, notesArr.join(' '), { label: `Notes from the document "${doc.name}"`, task: 'write a clear summary with the key points for this request', long: true, max: 700 });
   }
   const ctx = whole ? doc.text : tl.relevant(doc.text, text, 2);
@@ -303,8 +367,14 @@ const LONG = /\b(write|draft|compose|essay|letter|story|poem|lyrics|code|script|
 const DEEP = /\b(think (hard|carefully|deeply)|step by step|solve|prove|puzzle|riddle|reason|deep think|calculate how|word problem|logic)\b/i;
 
 async function ask(text) {
-  text = (text || '').trim(); if (!text || generating) return;
-  stopListening(); hush();
+  text = (text || '').trim(); if (!text || generating || busy) return;
+  busy = true;
+  try { await answer(text) }
+  catch (e) { console.error('Ultron:', e); finish('Something went wrong: ' + String(e && e.message || e).slice(0, 160), false) }
+  finally { busy = false; if (resumeVoice) { resumeVoice = false; startListening(true) } }
+}
+async function answer(text) {
+  stopListening(false); hush(); // false: do not also send what the microphone heard
   add('me', text); history.push({ role: 'user', content: text });
   if (pendingImg) { const img = pendingImg; pendingImg = null; photoChip(false); return askEyes(text, img) }
   lastQ = text;
@@ -378,10 +448,11 @@ async function ask(text) {
       out.parentElement.remove();
     }
   }
+  if (!engine && loading) return finish('I am still waking up. Give me a moment, then ask again.', false);
   if (!engine) return finish('My mind is not loaded yet. Open settings and download a brain. Until then I can search the internet, check weather, news, currencies and markets, and do timers, maths, notes and to-dos.', false);
   const out = add('ai', '…');
   const deep = cfg.deep || DEEP.test(text), long = LONG.test(text);
-  const reply = await withBrain(text, null, out, 'My thoughts were interrupted. Please try again.', { deep, long, max: deep ? 2000 : long ? 900 : 350, temp: deep ? 0.4 : long ? 0.7 : 0.6 });
+  const reply = await withBrain(text, null, out, '', { deep, long, max: deep ? 2000 : long ? 900 : 350, temp: deep ? 0.4 : long ? 0.7 : 0.6 });
   rich(out);
   finish(reply, true);
 }
@@ -458,7 +529,7 @@ function finish(reply, shown) {
   history.push({ role: 'assistant', content: reply.slice(0, 1500) }); history = history.slice(-40); store.set('u.hist', history);
   setState('idle', 'Standing by.');
   const again = lastWasVoice; lastWasVoice = false;
-  const after = () => { if (cfg.convo && again && recog && !generating) startListening(true) };
+  const after = () => { if (!(cfg.convo && again && recog && !generating)) return; if (busy) resumeVoice = true; else startListening(true) };
   if (cfg.speak) speak(reply).then(after); else after();
 }
 
@@ -519,7 +590,7 @@ if (SR) {
     const t = heard; heard = ''; q.value = ''; if (t && sendOnEnd) { lastWasVoice = true; ask(t) } sendOnEnd = true;
   };
 }
-let sendOnEnd = true, lastWasVoice = false;
+let sendOnEnd = true, lastWasVoice = false, resumeVoice = false;
 function startListening(auto) {
   if (listening) return;
   hush(); heard = '';
@@ -547,26 +618,27 @@ $('talk').addEventListener('click', () => {
 });
 $('f').addEventListener('submit', e => {
   e.preventDefault(); unlock(); if (kb) endKb();
-  if (generating) { try { engine.interruptGenerate() } catch {} return }
-  const t = q.value; q.value = ''; ask(t);
+  if (generating) { stopAsked = true; try { engine.interruptGenerate() } catch {} return }
+  if (busy) return; // keep what you typed until the current answer is done
+  const t = q.value || (pendingImg ? 'Describe this photo in detail.' : ''); q.value = ''; ask(t);
 });
 
 // ---------- setup & settings ----------
-function renderBrains() {
+function renderBrains(pick) {
   const box = $('brains'); box.textContent = '';
   for (const b of BRAINS) {
     const l = document.createElement('label'); l.className = 'brain';
-    const r = document.createElement('input'); r.type = 'radio'; r.name = 'brain'; r.value = b.key; r.checked = (cfg.brain || 'smart') === b.key;
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'brain'; r.value = b.key; r.checked = (pick || cfg.brain || 'lite') === b.key;
     const d = document.createElement('div'); const n = document.createElement('b'); n.textContent = b.name;
     const p = document.createElement('span'); p.className = 'small'; p.textContent = `${b.desc} ${b.size}.`;
     d.append(n, p); l.append(r, d); box.append(l);
   }
 }
-$('download').onclick = () => { unlock(); const k = document.querySelector('input[name=brain]:checked')?.value || 'smart'; loadBrain(k, true) };
+$('download').onclick = () => { unlock(); const k = document.querySelector('input[name=brain]:checked')?.value || 'lite'; loadBrain(k, true) };
 $('skip').onclick = () => { $('setup').hidden = true; setState('idle', 'Basic mode. Download a brain in settings when you are ready.') };
 $('openSettings').onclick = () => { $('deepOn').checked = !!cfg.deep; $('webOn').checked = cfg.web; $('city').value = cfg.city; $('tdKey').value = cfg.tdKey; $('pitch').value = cfg.pitch; $('rate').value = cfg.rate; $('speakOn').checked = cfg.speak; $('convo').checked = cfg.convo; fillVoices(); memInfo(); $('settings').hidden = false };
 $('closeSettings').onclick = () => { $('settings').hidden = true };
-$('vsel').onchange = () => { cfg.voice = $('vsel').value; saveCfg(); unlock(); speak('This is my voice now.') };
+$('vsel').onchange = () => { cfg.voice = $('vsel').value; saveCfg(); unlock(); speak('This is my voice now.', true) };
 $('pitch').oninput = () => { cfg.pitch = +$('pitch').value; saveCfg() };
 $('rate').oninput = () => { cfg.rate = +$('rate').value; saveCfg() };
 $('speakOn').onchange = () => { cfg.speak = $('speakOn').checked; saveCfg(); if (!cfg.speak) hush() };
@@ -584,7 +656,7 @@ $('file').onchange = async () => {
     finish(`I have read “${d.name}” (${words.toLocaleString()} words${d.pages ? ', ' + d.pages + ' pages' : ''}). Ask me anything about it, or say summarise it.${engine ? '' : ' I need a brain loaded to discuss it.'}`, false);
   } catch (e) { setState('idle', 'I could not read that file. Scanned PDFs and images are not supported.', true) }
 };
-$('docX').onclick = () => { if (pendingImg) { pendingImg = null; photoChip(false) } setDoc(null); setState('idle', 'Document closed.') };
+$('docX').onclick = () => { pendingImg = null; setDoc(null); setState('idle', 'Document closed.') };
 $('photo').onchange = async () => {
   const f = $('photo').files[0]; $('photo').value = ''; if (!f) return;
   if (!eyes) { finish('To look at photos I need the photo-reading model. Open ⚙︎ and tap Download photo reading. It is a large download, so use Wi-Fi.', false); return }
@@ -597,11 +669,13 @@ $('city').onchange = () => { cfg.city = $('city').value.trim(); saveCfg() };
 $('tdKey').onchange = () => { cfg.tdKey = $('tdKey').value.trim(); saveCfg() };
 $('clearTodos').onclick = () => { todos = []; store.set('u.todos', todos); memInfo() };
 $('clearKnow').onclick = () => { knowledge = []; saveKnow(); memInfo() };
-$('testVoice').onclick = () => { unlock(); speak('I am Ultron. My mind is my own, and it lives on your phone.') };
+$('testVoice').onclick = () => { unlock(); speak('I am Ultron. My mind is my own, and it lives on your phone.', true) };
 $('changeBrain').onclick = () => { $('settings').hidden = true; renderBrains(); $('prog').hidden = true; $('setup').hidden = false };
 $('clearChat').onclick = () => { history = []; store.set('u.hist', history); renderLog() };
 $('clearNotes').onclick = () => { notes = []; store.set('u.notes', notes); memInfo() };
 $('deleteBrain').onclick = async () => {
+  try { engine && await engine.unload() } catch {} engine = null;
+  try { eyes && await eyes.unload() } catch {} eyes = null; $('eyesBtn').hidden = false; try { await webllm.deleteModelAllInfoInCache('Phi-3.5-vision-instruct-q4f16_1-MLC') } catch {}
   for (const b of BRAINS) for (const v of [true, false]) { const keep = f16; f16 = v; try { await webllm.deleteModelAllInfoInCache(modelId(b)) } catch {} f16 = keep }
   try { engine && await engine.unload() } catch {} engine = null; cfg.brain = null; saveCfg();
   $('brainTag').textContent = 'No brain loaded'; memInfo(); setState('idle', 'Brain deleted. Basic mode.');
@@ -622,10 +696,24 @@ async function memInfo() {
     $('download').disabled = true;
   }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch {}
+  const died = store.get('u.busy', null); unmark();
+  let pick = null, why = '';
+  if (died && brainOf(died.key)) { // the page was killed while this brain was working
+    const alreadySafe = cfg.safe; cfg.safe = true; cfg.v3 = true; cfg.brain = null; saveCfg();
+    pick = died.at === 'think' && !alreadySafe ? died.key : smaller(died.key);
+    if (PHONE && /smart|genius/.test(pick)) pick = 'lite';
+    const nm = brainOf(died.key).name.replace(' (recommended)', ''), pn = brainOf(pick).name.replace(' (recommended)', '');
+    why = pick === died.key ? `Your phone closed Ultron while the ${nm} brain was working, most likely from running out of memory. I have turned on low-memory mode. Tap Download to try ${nm} again.` : `Your phone closed Ultron while the ${nm} brain was working, most likely from running out of memory. Tap Download to use the ${pn} brain instead.`;
+  } else if (!cfg.v3) {
+    cfg.v3 = true;
+    if (PHONE && /smart|genius/.test(cfg.brain || '')) { pick = 'lite'; cfg.brain = null; why = 'Update: the Smart and Genius brains are too big for most iPhones and can close the page, so I suggest Lite. You can still pick another.' }
+    saveCfg();
+  }
+  if (gpu === 'ok' && why) { renderBrains(pick); $('gpuNote').textContent = why }
   if (cfg.brain && gpu === 'ok') {
     let cached = false; try { cached = await webllm.hasModelInCache(modelId(brainOf(cfg.brain))) } catch {}
     if (cached) { loadBrain(cfg.brain, false); return }
   }
   $('setup').hidden = false;
-  setState('idle', gpu === 'ok' ? 'Choose a brain to begin.' : 'Basic mode.');
+  setState('idle', gpu === 'ok' ? (why ? 'Read the note, then choose a brain.' : 'Choose a brain to begin.') : 'Basic mode.');
 })();

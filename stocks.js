@@ -11,12 +11,13 @@ async function getJSON(url) {
 const NAMES = { apple: 'AAPL', tesla: 'TSLA', microsoft: 'MSFT', google: 'GOOGL', alphabet: 'GOOGL', amazon: 'AMZN', nvidia: 'NVDA', meta: 'META', facebook: 'META', netflix: 'NFLX', amd: 'AMD', intel: 'INTC', disney: 'DIS', coca: 'KO', 'coca-cola': 'KO', nike: 'NKE', boeing: 'BA', paypal: 'PYPL', uber: 'UBER', spotify: 'SPOT', palantir: 'PLTR', berkshire: 'BRK.B', walmart: 'WMT', visa: 'V', mastercard: 'MA', jpmorgan: 'JPM', 'jp morgan': 'JPM', samsung: '005930.KS',
   reliance: 'RELIANCE:NSE', tcs: 'TCS:NSE', infosys: 'INFY', hdfc: 'HDB', 'tata motors': 'TATAMOTORS:NSE', wipro: 'WIT', icici: 'IBN', 'sp500': 'SPY', 's&p 500': 'SPY', 's&p': 'SPY', nasdaq: 'QQQ', 'dow jones': 'DIA', dow: 'DIA', gold: 'GLD', silver: 'SLV' };
 const CRYPTO = { btc: 'bitcoin', bitcoin: 'bitcoin', eth: 'ethereum', ethereum: 'ethereum', sol: 'solana', solana: 'solana', doge: 'dogecoin', dogecoin: 'dogecoin', xrp: 'ripple', ripple: 'ripple', ada: 'cardano', cardano: 'cardano', bnb: 'binancecoin', ltc: 'litecoin', litecoin: 'litecoin', dot: 'polkadot', polkadot: 'polkadot', avax: 'avalanche-2', avalanche: 'avalanche-2', shib: 'shiba-inu', matic: 'matic-network', polygon: 'matic-network', link: 'chainlink', chainlink: 'chainlink', ton: 'the-open-network', trx: 'tron', tron: 'tron', pepe: 'pepe', sui: 'sui' };
+const AMBIG = new Set(['dot', 'link', 'ton', 'sol', 'ada']); // everyday words: only in capitals
 const STOP = new Set(['I', 'A', 'AN', 'THE', 'AND', 'OR', 'OF', 'TO', 'IN', 'IS', 'IT', 'ME', 'MY', 'ON', 'FOR', 'BUY', 'SELL', 'HOLD', 'SHOULD', 'STOCK', 'CHART', 'PRICE', 'WHAT', 'HOW', 'DO', 'YOU', 'THINK', 'ABOUT', 'ADD', 'REMOVE', 'WATCHLIST', 'AI', 'NOW', 'TODAY', 'USD', 'INR', 'OK', 'PLEASE', 'ANALYSE', 'ANALYZE', 'SHOW', 'GIVE', 'CAN', 'TELL']);
 
 export function findAsset(text) {
   const low = text.toLowerCase();
-  for (const [k, id] of Object.entries(CRYPTO)) if (new RegExp(`\\b${k}\\b`).test(low)) return { type: 'crypto', id, symbol: k.length <= 5 ? k.toUpperCase() : id };
-  for (const [k, sym] of Object.entries(NAMES)) if (low.includes(k)) return { type: 'stock', symbol: sym };
+  for (const [k, id] of Object.entries(CRYPTO)) if ((AMBIG.has(k) && !/crypto|coin/.test(low) ? new RegExp(`\\b${k.toUpperCase()}\\b`).test(text) : new RegExp(`\\b${k}\\b`).test(low))) return { type: 'crypto', id, symbol: k.length <= 5 ? k.toUpperCase() : id };
+  for (const [k, sym] of Object.entries(NAMES)) if (new RegExp('(?<![a-z0-9])' + k.replace(/[&-]/g, '\\$&') + '(?![a-z0-9])').test(low)) return { type: 'stock', symbol: sym };
   const m = text.match(/\$?\b([A-Z]{1,5}(?:\.[A-Z]{1,2})?(?::[A-Z]{2,5})?)\b/g);
   if (m) for (const raw of m) { const s = raw.replace('$', ''); if (!STOP.has(s)) return { type: 'stock', symbol: s } }
   const m2 = low.match(/(?:analy[sz]e|chart (?:of|for)|price of|how is|stock|shares? of|ticker)\s+([a-z0-9.&-]{1,15})/);
