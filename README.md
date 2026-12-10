@@ -10,14 +10,11 @@ Open https://swapneel2808-bot.github.io/Ultron/ in Safari (iOS 26+), then Share 
 - `source/`: the separate source files, for editing. Not needed to run the app.
 
 ## New in this version
-- Chats: ☰ lists every chat (search, rename, delete); ✎ starts a new one. Each time Ultron opens, a fresh chat starts.
-- New start screen with suggestions.
+- Sci-fi console design: a boot sequence on launch, a reactor core with live readouts (time, connection, brain, memory), angular frames, and one message bar with +, microphone and send.
+- Chats: ☰ lists every chat (search, rename, delete); the pen icon starts a new one. Each launch starts a fresh chat.
 - Plus brain (Qwen2.5-1.5B): smarter than Lite, about 1.6 GB of memory.
 - The brain runs in the background, so the screen stays smooth while he thinks.
-- Back up and restore chats, notes, things learned, to-dos and watchlist (⚙︎).
+- Back up and restore chats, notes, things learned, to-dos and watchlist.
 - Siri: open `https://swapneel2808-bot.github.io/Ultron/?q=your question` and Ultron answers it.
 
-## Siri shortcut
-Shortcuts app → + → add "Ask for Input" (Text) → add "URL":
-`https://swapneel2808-bot.github.io/Ultron/?q=` followed by the Provided Input → add "Open URLs".
-Name it "Ask Ultron", then say "Hey Siri, Ask Ultron".
+Fira Sans and Roboto are used under the SIL Open Font License.

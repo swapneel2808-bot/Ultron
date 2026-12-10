@@ -125,9 +125,9 @@ async function loadBrain(key, fromSetup) {
       }
     }, { context_window_size: ctxSize() });
     cfg.brain = key; saveCfg();
-    $('brainTag').textContent = b.name.replace(' (recommended)', '') + ' brain · offline';
+    $('brainTag').textContent = b.name.replace(' (recommended)', '') + ' brain, running on this phone';
     $('setup').hidden = true;
-    setState('idle', 'Online. My mind is my own now.');
+    setState('idle', 'Online.');
     if (!history.length) renderLog();
     return true;
   } catch (e) {
@@ -142,29 +142,55 @@ async function loadBrain(key, fromSetup) {
 }
 
 // ---------- UI helpers ----------
-$('seg').innerHTML = Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18, r1 = 94, r2 = i % 3 ? 102 : 110; return `<line x1="${200 + r1 * Math.cos(a)}" y1="${200 + r1 * Math.sin(a)}" x2="${200 + r2 * Math.cos(a)}" y2="${200 + r2 * Math.sin(a)}" stroke="#ff3b3b" stroke-width="${i % 3 ? 1.5 : 3}"/>` }).join('');
-function setState(s, text, err) { fig.dataset.state = s; if (text != null) { statusEl.textContent = text; statusEl.classList.toggle('err', !!err) } }
+$('seg').innerHTML = Array.from({ length: 120 }, (_, i) => { const a = i * Math.PI / 60, big = i % 10 === 0, r1 = big ? 170 : 175, r2 = 181; return `<line x1="${(200 + r1 * Math.cos(a)).toFixed(1)}" y1="${(200 + r1 * Math.sin(a)).toFixed(1)}" x2="${(200 + r2 * Math.cos(a)).toFixed(1)}" y2="${(200 + r2 * Math.sin(a)).toFixed(1)}" stroke="${big ? 'rgba(255,61,61,.7)' : 'rgba(246,228,225,.16)'}" stroke-width="${big ? 2 : 1}"/>` }).join('');
+const icon = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const setSend = stop => { $('send').innerHTML = icon(stop ? 'stop' : 'send'); $('send').setAttribute('aria-label', stop ? 'Stop' : 'Send') };
+// live readouts around the core
+function telemetry() {
+  const set = (id, v, warn) => { const el = $(id); if (el.textContent !== v) el.textContent = v; el.classList.toggle('warn', !!warn) };
+  set('tClock', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }));
+  set('tLink', navigator.onLine === false ? 'Offline' : cfg.web ? 'Online' : 'Web off', navigator.onLine === false || !cfg.web);
+  const b = typeof curBrain === 'function' && engine ? curBrain() : null;
+  set('tCore', b ? b.name.replace(' (recommended)', '') : loading ? 'Loading' : 'Basic', !b);
+  set('tMem', `${chats.length} chat${chats.length === 1 ? '' : 's'}`);
+}
+setInterval(telemetry, 1000);
+// boot sequence: real values, shown once each time Ultron opens
+(() => {
+  const el = $('bootLog'); if (!el) return;
+  const nm = cfg.brain && brainOf(cfg.brain) ? brainOf(cfg.brain).name.replace(' (recommended)', '') : 'not loaded';
+  const row = (k, v) => `${k}<u></u>${v}`;
+  const lines = ['<b>Ultron core</b>', row('Memory', chats.length + ' chats'), row('Learned', knowledge.length + ' facts'), row('Link', navigator.onLine === false ? 'offline' : 'online'), row('Brain', nm), '<b>Ready</b>'];
+  el.innerHTML = lines.map((l, i) => `<span style="animation-delay:${0.12 + i * 0.24}s">${l}</span>`).join('');
+  setTimeout(() => $('boot')?.remove(), 2600);
+})();
+const setTalk = (on, label) => { $('talk').classList.toggle('on', on); $('talk').setAttribute('aria-label', label) };
+function setState(s, text, err) { fig.dataset.state = s; document.body.dataset.state = s; if (text != null) { statusEl.textContent = text; statusEl.classList.toggle('err', !!err) } }
 function add(kind, text) {
-  log.querySelector('.welcome')?.remove();
-  const d = document.createElement('div'); d.className = 'msg ' + kind;
-  const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'You' : 'ULTRON';
+  log.querySelector('.welcome')?.remove(); document.body.classList.add('chatting');
+  const d = document.createElement('div'); d.className = 'msg ' + kind + (kind === 'ai' ? ' frame' : '');
+  const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'You' : 'Ultron';
+  if (kind === 'ai' && !rendering) { const tm = document.createElement('time'); tm.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); w.append(tm) }
   const t = document.createElement('span'); t.textContent = text; d.append(w, t);
-  if (kind === 'ai') { const sp = document.createElement('button'); sp.className = 'spk'; sp.type = 'button'; sp.textContent = '🔊'; sp.setAttribute('aria-label', 'Read aloud'); const cp = document.createElement('button'); cp.className = 'spk'; cp.type = 'button'; cp.textContent = '📋'; cp.setAttribute('aria-label', 'Copy'); cp.onclick = async () => { try { await navigator.clipboard.writeText(t.textContent); cp.textContent = '✓'; setTimeout(() => cp.textContent = '📋', 1500) } catch { cp.textContent = '✗' } }; w.append(cp); sp.onclick = () => { unlock(); if (fig.dataset.state === 'speaking') { hush(); setState('idle', 'Standing by.') } else speak(t.textContent, true) }; w.append(sp) }
+  if (kind === 'ai') { const sp = document.createElement('button'); sp.className = 'spk'; sp.type = 'button'; sp.innerHTML = icon('speak'); sp.setAttribute('aria-label', 'Read aloud'); const cp = document.createElement('button'); cp.className = 'spk'; cp.type = 'button'; cp.innerHTML = icon('copy'); cp.setAttribute('aria-label', 'Copy'); cp.onclick = async () => { try { await navigator.clipboard.writeText(t.textContent); cp.innerHTML = icon('check'); setTimeout(() => cp.innerHTML = icon('copy'), 1500) } catch { cp.innerHTML = icon('x') } }; w.append(cp); sp.onclick = () => { unlock(); if (fig.dataset.state === 'speaking') { hush(); setState('idle', 'Standing by.') } else speak(t.textContent, true) }; w.append(sp) }
   log.append(d); log.scrollTop = log.scrollHeight; d.scrollIntoView({ block: 'end' }); return t;
 }
+let rendering = false;
 function renderLog() {
   log.textContent = '';
+  document.body.classList.toggle('chatting', !!history.length);
   if (!history.length) return welcome();
-  for (const m of history) { const t = add(m.role === 'user' ? 'me' : 'ai', m.content); if (m.role !== 'user') rich(t) }
+  rendering = true;
+  try { for (const m of history) { const t = add(m.role === 'user' ? 'me' : 'ai', m.content); if (m.role !== 'user') rich(t) } } finally { rendering = false }
   log.scrollTop = log.scrollHeight;
 }
-const CHIPS = [['☀️', 'Brief me'], ['🌦', 'What is the weather today?'], ['₿', 'Analyse Bitcoin'], ['✍️', 'Write a short poem about the sea'], ['🎓', 'Teach you ', true]];
+const CHIPS = [['', 'Brief me'], ['', 'What is the weather today?'], ['', 'Analyse Bitcoin'], ['', 'Write a short poem about the sea'], ['', 'Teach you ', true]];
 function welcome() {
   const w = document.createElement('div'); w.className = 'welcome';
   const h = document.createElement('h2'); h.textContent = greet().split('.')[0] + '.';
-  const p = document.createElement('p'); p.className = 'small'; p.textContent = engine ? 'What shall we do?' : 'Ask me anything. Download a brain in ⚙︎ for full conversations.';
+  const p = document.createElement('p'); p.className = 'small'; p.textContent = engine ? 'What shall we do?' : 'Ask me anything. For full conversations, download a brain in Settings.';
   const g = document.createElement('div'); g.className = 'chips';
-  for (const [ic, t, fill] of CHIPS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = ic + ' ' + (fill ? 'Teach me something about you' : t); b.onclick = () => { unlock(); if (fill) { q.value = t; q.focus() } else ask(t) }; g.append(b) }
+  for (const [ic, t, fill] of CHIPS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = fill ? 'Teach Ultron something about you' : t; b.onclick = () => { unlock(); if (fill) { q.value = t; q.focus() } else ask(t) }; g.append(b) }
   w.append(h, p, g); log.append(w);
 }
 function greet() { const h = new Date().getHours(); return `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}. Ultron online. Ask me anything: say brief me, analyse Bitcoin, weather in London, or search for anything.` }
@@ -253,7 +279,7 @@ function rich(out) {
     const m = part.match(/^([a-zA-Z+]*)\n/), lang = (m ? m[1] : '').toLowerCase(), code = m ? part.slice(m[0].length) : part;
     const pre = document.createElement('pre'); pre.textContent = code; out.append(pre);
     if (['js', 'javascript', 'html', 'python', 'py'].includes(lang)) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'act run'; b.textContent = lang.startsWith('p') ? '▶ Run Python' : '▶ Run code';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'act run'; b.textContent = lang.startsWith('p') ? 'Run Python' : 'Run code';
       const o = document.createElement('div'); o.className = 'runout'; o.hidden = true;
       b.onclick = () => (lang.startsWith('p') ? runPython(code, o) : runCode(lang, code, o));
       out.append(b, o);
@@ -302,7 +328,7 @@ function sources(out, list) {
 }
 async function withBrain(userText, context, out, fallback, opts) {
   if (!engine) { out.textContent = fallback; return fallback }
-  generating = true; stopAsked = false; $('send').textContent = 'Stop'; setState('thinking', 'Thinking…');
+  generating = true; stopAsked = false; setSend(true); setState('thinking', 'Thinking…');
   try {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -322,7 +348,7 @@ async function withBrain(userText, context, out, fallback, opts) {
         out.textContent = msg; return msg;
       }
     }
-  } finally { unmark(); generating = false; $('send').textContent = 'Send' }
+  } finally { unmark(); generating = false; setSend(false) }
 }
 
 // ---------- teach mode: facts the user teaches are saved on the phone and used in answers ----------
@@ -368,13 +394,13 @@ async function loadEyes() {
   try {
     if (engine) { const old = engine; engine = null; $('brainTag').textContent = 'No brain loaded'; await dropEngine(old) }
     eyes = await makeEngine('Phi-3.5-vision-instruct-q4f16_1-MLC', { initProgressCallback: r => { $('eyesT').textContent = 'Downloading… ' + Math.round((r.progress || 0) * 100) + '%' } });
-    $('eyesT').textContent = 'Photo reading is ready. Tap 🖼 to attach a photo.'; $('eyesBtn').hidden = true;
+    $('eyesT').textContent = 'Photo reading is ready. Tap + and choose Photo.'; $('eyesBtn').hidden = true;
     store.set('u.eyes', true);
   } catch (e) { eyes = null; $('eyesT').textContent = 'Could not load it. This needs a newer iPhone with about 4 GB free. ' + String(e && e.message || e).slice(0, 100); }
   finally { loading = false; $('eyesBtn').disabled = false }
 }
 async function askEyes(text, img) {
-  if (!eyes) return finish('I need the photo-reading model first. Open ⚙︎ and tap Download photo reading.', false);
+  if (!eyes) return finish('I need the photo-reading model first. Open Settings and tap Download photo reading.', false);
   const out = add('ai', '…'); let reply = '';
   setState('thinking', 'Looking at the photo…');
   try {
@@ -383,7 +409,7 @@ async function askEyes(text, img) {
   } catch (e) { reply = 'I could not look at that photo. ' + (/memory|lost/i.test(String(e)) ? 'It may be too large for this phone.' : 'Please try again.'); out.textContent = reply }
   finish(reply.trim() || 'I could not see anything in it.', true);
 }
-function photoChip(on) { if (!on) return setDoc(doc); $('docChip').hidden = false; if (on) $('docName').textContent = '🖼 Photo attached: ask me about it' }
+function photoChip(on) { if (!on) return setDoc(doc); $('docChip').hidden = false; if (on) $('docName').textContent = 'Photo attached. Ask about it, or just send.' }
 // Shrink the photo so the phone can handle it
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -393,12 +419,12 @@ function shrink(file) {
   });
 }
 let doc = null;
-function setDoc(d) { doc = d; $('docChip').hidden = !d; if (d) $('docName').textContent = `📄 ${d.name} · ${d.text.split(/\s+/).length.toLocaleString()} words` }
+function setDoc(d) { doc = d; $('docChip').hidden = !d; if (d) $('docName').textContent = `${d.name}, ${d.text.split(/\s+/).length.toLocaleString()} words` }
 async function docAnswer(text, out) {
   const s = text.toLowerCase(), whole = doc.text.length < 9000;
   if (/\b(summar|overview|tl;?dr|key points|main points|gist)/.test(s) && !whole) {
     const cs = tl.chunks(doc.text, 5000).slice(0, 12), notesArr = [];
-    generating = true; stopAsked = false; $('send').textContent = 'Stop';
+    generating = true; stopAsked = false; setSend(true);
     try {
       for (let i = 0; i < cs.length && !stopAsked; i++) {
         mark({ key: cfg.brain, at: 'think' });
@@ -406,7 +432,7 @@ async function docAnswer(text, out) {
         const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: 'You summarise text accurately in 3 short sentences. Plain text.' }, { role: 'user', content: cutTo(cs[i], ctxSize() - 400) }], max_tokens: 160, temperature: 0.3, ...(curBrain()?.think ? { extra_body: { enable_thinking: false } } : {}) });
         notesArr.push((r.choices[0].message.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim());
       }
-    } catch (e) { console.error(e) } finally { unmark(); generating = false; $('send').textContent = 'Send' }
+    } catch (e) { console.error(e) } finally { unmark(); generating = false; setSend(false) }
     if (stopAsked || !notesArr.length) { const r = notesArr.join(' ') || 'I could not summarise that. Please try again.'; out.textContent = r; return r }
     return withBrain(text, notesArr.map((n, i) => `Part ${i + 1}: ${n}`).join('\n'), out, notesArr.join(' '), { label: `Notes from the document "${doc.name}"`, task: 'write a clear summary with the key points for this request', long: true, max: 700 });
   }
@@ -623,7 +649,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, listening = false, heard = '', silenceT = null, kb = false, kbT = null;
 if (SR) {
   recog = new SR(); recog.lang = navigator.language || 'en-US'; recog.interimResults = true; recog.continuous = true;
-  recog.onstart = () => { listening = true; $('talk').classList.add('on'); $('talk').textContent = 'Listening… tap to send'; setState('listening', 'Listening…') };
+  recog.onstart = () => { listening = true; setTalk(true, 'Listening. Tap to send'); setState('listening', 'Listening…') };
   recog.onresult = e => {
     let fin = '', inter = '';
     for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; (r.isFinal ? (fin += r[0].transcript + ' ') : (inter += r[0].transcript)) }
@@ -635,7 +661,7 @@ if (SR) {
     else if (e.error !== 'no-speech' && e.error !== 'aborted') setState('idle', 'I did not catch that (' + e.error + '). Tap to try again.', true);
   };
   recog.onend = () => {
-    listening = false; clearTimeout(silenceT); $('talk').classList.remove('on'); $('talk').textContent = 'Tap to talk';
+    listening = false; clearTimeout(silenceT); setTalk(false, 'Talk to Ultron');
     if (fig.dataset.state === 'listening') setState('idle', 'Standing by.');
     const t = heard; heard = ''; q.value = ''; if (t && sendOnEnd) { lastWasVoice = true; ask(t) } sendOnEnd = true;
   };
@@ -650,9 +676,9 @@ function startListening(auto) {
 function stopListening(send) { if (kb && !send) { endKb(); return } if (listening && recog) { sendOnEnd = send !== false; try { recog.stop() } catch {} } }
 function startKb() {
   kb = true; dq.value = ''; $('dict').hidden = false; dq.focus();
-  $('talk').classList.add('on'); $('talk').textContent = 'Send now'; setState('listening', 'Tap the keyboard 🎤 and speak.');
+  setTalk(true, 'Send what you said'); setState('listening', 'Tap the keyboard microphone and speak.');
 }
-function endKb() { kb = false; clearTimeout(kbT); $('dict').hidden = true; $('talk').classList.remove('on'); $('talk').textContent = 'Tap to talk' }
+function endKb() { kb = false; clearTimeout(kbT); $('dict').hidden = true; setTalk(false, 'Talk to Ultron') }
 function kbSend() { const t = dq.value.trim(); endKb(); dq.blur(); if (t) ask(t); else setState('idle', 'Standing by.') }
 let kbLast = '';
 function kbArm() { if (!kb) return; clearTimeout(kbT); kbT = setTimeout(() => { if (kb && dq.value.trim()) kbSend() }, 2600) }
@@ -692,9 +718,9 @@ function renderChats() {
     const lab = dayLabel(c.at); if (lab !== last) { last = lab; const h = document.createElement('div'); h.className = 'gh'; h.textContent = lab; box.append(h) }
     const row = document.createElement('div'); row.className = 'crow' + (c === chat ? ' on' : '');
     const t = document.createElement('button'); t.type = 'button'; t.className = 'ct'; t.textContent = c.title; t.onclick = () => openChat(c);
-    const rn = document.createElement('button'); rn.type = 'button'; rn.className = 'cx'; rn.textContent = '✎'; rn.setAttribute('aria-label', 'Rename chat');
+    const rn = document.createElement('button'); rn.type = 'button'; rn.className = 'cx'; rn.innerHTML = icon('edit'); rn.setAttribute('aria-label', 'Rename chat');
     rn.onclick = () => { const n = prompt('Rename chat', c.title); if (n && n.trim()) { c.title = n.trim().slice(0, 80); saveChats(); renderChats() } };
-    const x = document.createElement('button'); x.type = 'button'; x.className = 'cx'; x.textContent = '🗑'; x.setAttribute('aria-label', 'Delete chat');
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'cx'; x.innerHTML = icon('trash'); x.setAttribute('aria-label', 'Delete chat');
     x.onclick = () => { if (!confirm(`Delete “${c.title}”?`)) return; chats = chats.filter(y => y !== c); saveChats(); if (c === chat) { chat = null; history = []; renderLog() } renderChats() };
     row.append(t, rn, x); box.append(row);
   }
@@ -749,7 +775,10 @@ $('speakOn').onchange = () => { cfg.speak = $('speakOn').checked; saveCfg(); if 
 $('convo').onchange = () => { cfg.convo = $('convo').checked; saveCfg() };
 $('webOn').onchange = () => { cfg.web = $('webOn').checked; saveCfg() };
 $('deepOn').onchange = () => { cfg.deep = $('deepOn').checked; saveCfg() };
-$('attach').onclick = () => { unlock(); $('file').click() };
+const menuOpen = on => { $('attachMenu').hidden = !on; $('plusBtn').setAttribute('aria-expanded', on) };
+$('plusBtn').onclick = e => { e.stopPropagation(); menuOpen($('attachMenu').hidden) };
+document.addEventListener('click', e => { if (!$('attachMenu').hidden && !$('attachMenu').contains(e.target)) menuOpen(false) });
+$('attach').onclick = () => { menuOpen(false); unlock(); $('file').click() };
 $('file').onchange = async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f) return;
   setState('thinking', 'Reading ' + f.name + '…');
@@ -763,12 +792,12 @@ $('file').onchange = async () => {
 $('docX').onclick = () => { pendingImg = null; setDoc(null); setState('idle', 'Document closed.') };
 $('photo').onchange = async () => {
   const f = $('photo').files[0]; $('photo').value = ''; if (!f) return;
-  if (!eyes) { finish('To look at photos I need the photo-reading model. Open ⚙︎ and tap Download photo reading. It is a large download, so use Wi-Fi.', false); return }
+  if (!eyes) { finish('To look at photos I need the photo-reading model. Open Settings and tap Download photo reading. It is a large download, so use Wi-Fi.', false); return }
   try { pendingImg = await shrink(f); photoChip(true); setState('idle', 'Photo ready. Ask me something about it, or just send.') }
   catch { setState('idle', 'I could not open that photo.', true) }
 };
 $('eyesBtn').onclick = () => { unlock(); loadEyes() };
-$('photoBtn').onclick = () => { unlock(); $('photo').click() };
+$('photoBtn').onclick = () => { menuOpen(false); unlock(); $('photo').click() };
 $('city').onchange = () => { cfg.city = $('city').value.trim(); saveCfg() };
 $('tdKey').onchange = () => { cfg.tdKey = $('tdKey').value.trim(); saveCfg() };
 $('clearTodos').onclick = () => { todos = []; store.set('u.todos', todos); memInfo() };
