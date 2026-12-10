@@ -130,6 +130,11 @@ body[data-state=listening] .fig{filter:hue-rotate(34deg) saturate(1.2)}
 .src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .src a{font-size:12px;color:var(--ash);background:var(--panel);border:1px solid var(--hair);border-radius:99px;padding:4px 10px;text-decoration:none}
 
+.work{margin-top:10px}
+.work summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ash);padding:6px 12px;border:1px solid var(--hair);border-radius:99px;background:var(--panel)}
+.work summary::-webkit-details-marker{display:none}
+.work summary::before{content:"";width:6px;height:6px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+.work[open] summary{margin-bottom:4px}
 /* welcome */
 .welcome{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .welcome h2{margin:0;font:300 30px/1.15 var(--font);letter-spacing:-.01em}
@@ -313,6 +318,9 @@ ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:col
     <div class="group frame">
       <h3>Brain</h3>
       <div class="row"><button class="ghost" id="changeBrain">Change brain</button></div>
+      <label class="chk"><input type="checkbox" id="specOn"> Switch to specialist brains for maths, code and puzzles. Used with the Tiny, Fast, Lite and Plus brains.</label>
+      <div class="row" id="specList"></div>
+      <p class="small">Each specialist is a one-time download of about 1 GB. Ultron loads one at a time, so switching takes a few seconds. For maths, he also writes and runs a small program to check the answer.</p>
       <label class="chk"><input type="checkbox" id="deepOn"> Deep thinking for every question. Slower but smarter, on the Smart and Genius brains.</label>
       <div>
         <b>Photo reading</b>
@@ -401,7 +409,7 @@ ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:col
     mod
   ));
 
-  // fixed/web-llm.js
+  // web-llm.js
   function getDefaultExportFromCjs(x) {
     return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
   }
@@ -20465,7 +20473,7 @@ fn fragment_clear(@location(0) uv : vec2<f32>) -> @location(0) vec4<f32> {
   }
   var require$$3, require$$4, loglevel$1, loglevel, hasRequiredLoglevel, loglevelExports, log, ModelNotFoundError, ArtifactManifestError, AudioInputError, ConfigValueError, MinValueError, RangeError$1, NonNegativeError, InvalidNumberStringError, DependencyError, WebGPUNotAvailableError, ModelNotLoadedError, WorkerEngineModelNotLoadedError, MessageOrderError, SystemMessageOrderError, ContentTypeError, UnsupportedRoleError, UserMessageContentErrorForNonVLM, UnsupportedContentPartError, PrefillChunkSizeSmallerThanImageError, CannotFindImageEmbedError, UnsupportedDetailError, UnsupportedImageURLError, MultipleTextContentError, ToolCallOutputParseError, ToolCallOutputInvalidTypeError, ToolCallOutputMissingFieldsError, ConfigurationNotInitializedError, MissingModelWasmError, FeatureSupportError, UnsupportedFieldsError, ShaderF16SupportError, DeviceLostError, UnsupportedTokenizerFilesError, WindowSizeConfigurationError, AttentionSinkSizeError, WindowSizeSpecificationError, ContextWindowSizeExceededError, StreamingCountError, SeedTypeError, InvalidResponseFormatError, InvalidResponseFormatGrammarError, InvalidResponseFormatStructuralTagError, GrammarMatcherInitError, CustomResponseFormatError, UnsupportedModelIdError, CustomSystemPromptError, InvalidStreamOptionsError, UnknownMessageKindError, TextCompletionExpectsKVEmptyError, TextCompletionConversationExpectsPrompt, TextCompletionConversationError, EmbeddingUnsupportedEncodingFormatError, EmbeddingUnsupportedModelError, EmbeddingSlidingWindowError, EmbeddingChunkingUnsupportedError, EmbeddingExceedContextWindowSizeError, EmbeddingInputEmptyError, ReloadArgumentSizeUnmatchedError, UnclearModelToUseError, SpecifiedModelNotFoundError, IncorrectPipelineLoadedError, ReloadModelIdNotUniqueError, IntegrityError, Role, DefaultLogLevel, MessagePlaceholders, ModelType, modelVersion, modelLibURLPrefix, functionCallingModelIds, prebuiltAppConfig, SRI_REGEX, SRI_HASH_BYTE_LENGTH, ALGO_MAP, MODEL_PACKAGE_MANIFEST_FILENAME, TENSOR_CACHE_MANIFEST_FILENAME, ARTIFACT_SCHEMA_VERSION, lib$5, _rollup_plugin_ignore_empty_module_placeholder, _rollup_plugin_ignore_empty_module_placeholder$1, require$$2, lib$4, hasRequiredLib$2, libExports$2, lib$3, lib$2, hasRequiredLib$1, libExports$1, Conversation, WAVE_FORMAT_EXTENSIBLE, SUBFORMAT_GUID_TAIL, MAX_SAMPLE_RATE, officialHermes2FunctionCallSchema, officialHermes2FunctionCallSchemaArray, hermes2FunctionCallingSystemPrompt, CustomLock, KV_CHECKPOINT_FUNC_NAMES, LLMChatPipeline, Chat, Completions$1, ChatCompletionRequestUnsupportedFields, Completions2, CompletionCreateParamsUnsupportedFields, Embeddings, EmbeddingCreateParamsUnsupportedFields, lib$1, lib, hasRequiredLib, libExports, EmbeddingPipeline, LOCK_POLL_INTERVAL_MS, processLocks, WEB_LOCK_PREFIX, CrossContextLockUnavailableError, BrowserOPFSFileStore, table, ResumableInjectedFault, JOURNAL_MAGIC, HEADER_SIZE, RECORD_TYPE_OFFSET, SEQ_NO_OFFSET, CREATED_AT_MS_OFFSET, PAYLOAD_LEN_OFFSET, PAYLOAD_CRC32C_OFFSET, textEncoder$2, textDecoder$2, JournalRecordType, InvalidCheckpointError, META_FILE, NEXT_LOGITS_FILE, COMPLETE_FILE$1, textEncoder$1, textDecoder$1, ResumableCheckpointWriter, RESUMABLE_STORE_ROOT, MANIFEST_FILE, JOURNAL_FILE, LOCK_FILE, JOURNAL_LOCK_FILE, KV_DIR, COMPLETE_FILE, textEncoder, textDecoder, ResumableSessionExistsError, ResumableSessionStore, DEFAULT_CHECKPOINT_INTERVAL_TOKENS, ResumableGenerationJournal, MIN_FREE_SPACE_BEFORE_KV_CHECKPOINT_BYTES, CHECKPOINT_RETENTION_COUNT, checkpointMetadataEncoder, ResumableGenerationCoordinator, MLCEngine, WebWorkerMLCEngineHandler, WebWorkerMLCEngine;
   var init_web_llm = __esm({
-    "fixed/web-llm.js"() {
+    "web-llm.js"() {
       require$$3 = "MLC_DUMMY_REQUIRE_VAR";
       require$$4 = "MLC_DUMMY_REQUIRE_VAR";
       loglevel$1 = { exports: {} };
@@ -29119,7 +29127,7 @@ ${officialHermes2FunctionCallSchema} For each function call return a json object
     }
   });
 
-  // fixed/web.js
+  // web.js
   async function getJSON(url) {
     const c = new AbortController();
     const t = setTimeout(() => c.abort(), T);
@@ -29243,7 +29251,7 @@ ${officialHermes2FunctionCallSchema} For each function call return a json object
   }
   var T, strip, WIKI, CUR, WMO;
   var init_web = __esm({
-    "fixed/web.js"() {
+    "web.js"() {
       T = 9e3;
       strip = (h) => String(h || "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
       WIKI = "https://en.wikipedia.org";
@@ -29252,7 +29260,7 @@ ${officialHermes2FunctionCallSchema} For each function call return a json object
     }
   });
 
-  // fixed/stocks.js
+  // stocks.js
   async function getJSON2(url) {
     const c = new AbortController();
     const t = setTimeout(() => c.abort(), T2);
@@ -29540,7 +29548,7 @@ Overall technical outlook: ${outlook} (${score > 0 ? "+" : ""}${score} of ${max}
   }
   var T2, NAMES, CRYPTO, AMBIG, STOP, last, pct;
   var init_stocks = __esm({
-    "fixed/stocks.js"() {
+    "stocks.js"() {
       T2 = 12e3;
       NAMES = {
         apple: "AAPL",
@@ -29598,7 +29606,7 @@ Overall technical outlook: ${outlook} (${score > 0 ? "+" : ""}${score} of ${max}
     }
   });
 
-  // fixed/tools.js
+  // tools.js
   function convertUnits(text) {
     const m = text.toLowerCase().replace(/,/g, "").match(/(-?[\d.]+)\s*(°?[a-z/]+)\s+(?:to|in|into|as)\s+(°?[a-z/]+)\??$/);
     if (!m) return null;
@@ -29768,7 +29776,7 @@ Overall technical outlook: ${outlook} (${score > 0 ? "+" : ""}${score} of ${max}
   }
   var U, norm, WD, MO, icsDate, APPS, emailIntent;
   var init_tools = __esm({
-    "fixed/tools.js"() {
+    "tools.js"() {
       U = {
         km: ["len", 1e3],
         kilometer: ["len", 1e3],
@@ -29843,7 +29851,7 @@ Overall technical outlook: ${outlook} (${score > 0 ? "+" : ""}${score} of ${max}
     }
   });
 
-  // fixed/app.js
+  // app.js
   var app_exports = {};
   function saveChats() {
     chats.sort((a, b) => b.at - a.at);
@@ -29867,6 +29875,12 @@ Overall technical outlook: ${outlook} (${score > 0 ? "+" : ""}${score} of ${max}
     chat.msgs = history;
     chat.at = Date.now();
     saveChats();
+  }
+  function specFor(text) {
+    if (CODEQ.test(text)) return "code";
+    if (REASONQ.test(text)) return "reason";
+    if (MATHQ.test(text) && /\d|\bx\b|solve|equation|integral|derivative|prime/i.test(text)) return "math";
+    return null;
   }
   function newWorker() {
     if (self.__ultronSrc) {
@@ -29950,7 +29964,7 @@ Things the user asked you to remember:
     }
     $("prog").hidden = false;
     $("download").disabled = true;
-    setState("thinking", "Loading " + b.name.replace(" (recommended)", "") + " brain…");
+    setState("thinking", (b.spec ? "Switching to the " : "Loading ") + nice(b) + " brain…");
     try {
       if (engine) {
         const old = engine;
@@ -29972,16 +29986,24 @@ Things the user asked you to remember:
           if (!fromSetup) setState("thinking", "Waking up… " + pct2 + "%");
         }
       }, { context_window_size: ctxSize() });
-      cfg.brain = key;
-      saveCfg();
-      $("brainTag").textContent = b.name.replace(" (recommended)", "") + " brain, running on this phone";
+      activeKey = key;
+      if (!b.spec) {
+        cfg.brain = key;
+        saveCfg();
+      }
+      $("brainTag").textContent = nice(b) + " brain, running on this device";
       $("setup").hidden = true;
       setState("idle", "Online");
       if (!history.length) renderLog();
       return true;
     } catch (e) {
       engine = null;
+      activeKey = null;
       const m = String(e && e.message || e);
+      if (b.spec) {
+        setState("idle", `Could not load the ${nice(b)} brain: ${m.slice(0, 120)}`, true);
+        return false;
+      }
       const oom = /memory|OOM|allocate|device.*lost|lost.*device/i.test(m), net = /fetch|network|load failed|cache\.add|connection/i.test(m), full = /quota|storage.*full/i.test(m);
       const say = full ? "There is not enough free storage on this phone for that brain." : oom ? `This phone ran out of memory. Try the ${brainOf(smaller(key)).name.replace(" (recommended)", "")} brain.` : net ? "The download was interrupted. Check your connection and tap Download again; it continues where it stopped." : "Could not load the brain: " + m.slice(0, 160);
       renderBrains(oom ? smaller(key) : key);
@@ -30008,7 +30030,7 @@ Things the user asked you to remember:
     set("tClock", (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
     set("tLink", navigator.onLine === false ? "Offline" : cfg.web ? "Online" : "Web off", navigator.onLine === false || !cfg.web);
     const b = typeof curBrain === "function" && engine ? curBrain() : null;
-    set("tCore", b ? b.name.replace(" (recommended)", "") : loading ? "Loading" : "Basic", !b);
+    set("tCore", b ? nice(b) : loading ? "Loading" : "Basic", !b);
     set("tMem", `${chats.length} chat${chats.length === 1 ? "" : "s"}`);
   }
   function setState(s, text, err) {
@@ -30220,17 +30242,25 @@ ${context}
 
 Using that information, ${opts.task || "answer"}: ${userText}` : opts.task ? `${opts.task}: ${userText}` : userText;
     if (opts.long) content += "\n\n(Give a complete, well-structured answer. Use line breaks and numbered points where helpful, no markdown symbols like ** or #. Put any code inside triple backticks.)";
-    if (opts.deep && !curBrain()?.think) content += '\n\nThink it through step by step, then give the final answer on its own line starting with "Answer:".';
+    if (opts.deep && !curBrain()?.think && !curBrain()?.thinksAloud) content += '\n\nThink it through step by step, then give the final answer on its own line starting with "Answer:".';
     const req = { ...fit(systemPrompt(), prior, content, opts.max || 350), stream: true, temperature: opts.temp ?? 0.6 };
     if (curBrain()?.think) req.extra_body = { enable_thinking: !!opts.deep };
     let raw = "", shown = "";
     const stream = await engine.chat.completions.create(req);
     for await (const ch of stream) {
       raw += ch.choices[0]?.delta?.content || "";
-      const inThink = /<think>(?![\s\S]*<\/think>)/.test(raw);
-      shown = tidy(noThink(raw)).trimStart();
+      const inThink = /<think>(?![\s\S]*<\/think>)/.test(raw) || curBrain()?.thinksAloud && !raw.includes("</think>");
+      shown = inThink ? "" : tidy(noThink(raw)).trimStart();
+      if (opts.quiet) {
+        out.textContent = opts.quiet;
+        continue;
+      }
       out.textContent = shown || (inThink ? `Thinking deeply… (${raw.split(/\s+/).length} words of reasoning)` : "…");
       log2.scrollTop = log2.scrollHeight;
+    }
+    if (!shown.trim() && raw.trim() && !opts.quiet) {
+      shown = tidy(raw.replace(/<\/?think>/g, "")).trim();
+      out.textContent = shown;
     }
     return shown.trim();
   }
@@ -30259,6 +30289,109 @@ Using that information, ${opts.task || "answer"}: ${userText}` : opts.task ? `${
         out.append(b, o);
       }
     });
+  }
+  function runQuiet(code, ms = 3e3) {
+    return new Promise((res) => {
+      const fr = document.createElement("iframe");
+      fr.setAttribute("sandbox", "allow-scripts");
+      fr.style.cssText = "position:fixed;width:1px;height:1px;left:-9px;top:0;border:0;opacity:0";
+      fr.srcdoc = `<script>const S=a=>a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' ');console.log=(...a)=>parent.postMessage({uq:S(a)},'*');console.error=console.warn=(...a)=>parent.postMessage({uq:S(a),err:1},'*');window.onerror=m=>{parent.postMessage({uq:String(m),err:1},'*')};try{
+${code}
+;parent.postMessage({done:1},'*')}catch(e){parent.postMessage({uq:'Error: '+e.message,err:1,done:1},'*')}<\/script>`;
+      const lines = [];
+      let err = false, t;
+      const end = () => {
+        clearTimeout(t);
+        removeEventListener("message", on);
+        fr.remove();
+        res({ ok: !err && lines.length > 0, out: lines.join("\n").slice(0, 2e3) });
+      };
+      const on = (e) => {
+        if (e.source !== fr.contentWindow || !e.data) return;
+        if (typeof e.data.uq === "string") lines.push(e.data.uq);
+        if (e.data.err) err = true;
+        if (e.data.done) end();
+      };
+      addEventListener("message", on);
+      document.body.append(fr);
+      t = setTimeout(() => {
+        err = err || !lines.length;
+        end();
+      }, ms);
+    });
+  }
+  async function checkedMaths(text, out, spec) {
+    const draft = await withBrain(text, null, out, "", { spec, quiet: "Working it out with code…", task: "Write a short JavaScript program that calculates the exact answer to this question. Print the final result with console.log, with a short label. Reply with only the code inside a ```js block. Question", max: 600, temp: 0.2 });
+    if (stopAsked) return null;
+    const m = draft.match(/```(?:js|javascript)?[^\n]*\n([\s\S]*?)```/i) || (/console\.log/.test(draft) ? [0, draft] : null);
+    if (!m) return null;
+    setState("thinking", "Running the numbers…");
+    out.textContent = "Running the numbers…";
+    const run = await runQuiet(m[1]);
+    return run.ok ? { code: m[1].trim(), output: run.out } : null;
+  }
+  function showWork(out, code, output) {
+    const d = document.createElement("details");
+    d.className = "work";
+    const sm = document.createElement("summary");
+    sm.textContent = "Checked by running code";
+    const pre = document.createElement("pre");
+    pre.textContent = code;
+    const o = document.createElement("div");
+    o.className = "runout";
+    o.textContent = output;
+    d.append(sm, pre, o);
+    out.parentElement.append(d);
+  }
+  function offerSpec(out, sp) {
+    cfg.offered = cfg.offered || {};
+    if (cfg.offered[sp.key]) return;
+    cfg.offered[sp.key] = 1;
+    saveCfg();
+    const p = document.createElement("p");
+    p.className = "small";
+    p.style.margin = "10px 0 0";
+    p.textContent = `Tip: I have a ${sp.name} brain that is better at ${sp.what}. It is a one-time ${sp.size} download, then I switch to it by myself.`;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "act";
+    b.textContent = `Get the ${sp.name} brain`;
+    b.onclick = () => getSpec(sp, b);
+    out.parentElement.append(p, b);
+  }
+  async function getSpec(sp, btn) {
+    if (generating || busy || loading) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Downloading…";
+    }
+    const ok = await ensureBrain(sp.key);
+    if (ok) {
+      await ensureBrain(cfg.brain);
+      setState("idle", `${sp.name} brain ready. I will use it for ${sp.what}.`);
+    }
+    if (btn) btn.textContent = ok ? `${sp.name} brain ready` : `Get the ${sp.name} brain`;
+    if (btn) btn.disabled = ok;
+    renderSpecs();
+  }
+  async function renderSpecs() {
+    const box = $("specList");
+    if (!box) return;
+    box.textContent = "";
+    for (const sp of SPECS) {
+      let have = false;
+      try {
+        have = await hasModelInCache(modelId(sp));
+      } catch {
+      }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ghost";
+      b.textContent = have ? `${sp.name} ✓` : `Get ${sp.name} (${sp.size})`;
+      b.disabled = have;
+      b.onclick = () => getSpec(sp, b);
+      box.append(b);
+    }
   }
   function runCode(lang, code, box) {
     box.hidden = false;
@@ -30345,7 +30478,19 @@ ${code}
     }
     out.parentElement.append(box);
   }
-  async function withBrain(userText, context, out, fallback, opts) {
+  async function ensureBrain(key) {
+    if (!key || engine && activeKey === key) return !!engine;
+    if (!engine && !cfg.brain) return false;
+    return loadBrain(key, false);
+  }
+  async function withBrain(userText, context, out, fallback, opts = {}) {
+    if (engine || cfg.brain) {
+      const want = opts.spec || cfg.brain;
+      if (activeKey !== want) {
+        out.textContent = `Switching to the ${nice(brainOf(want))} brain…`;
+        if (!await ensureBrain(want) && want !== cfg.brain) await ensureBrain(cfg.brain);
+      }
+    }
     if (!engine) {
       out.textContent = fallback;
       return fallback;
@@ -30357,7 +30502,7 @@ ${code}
     try {
       for (let attempt = 0; ; attempt++) {
         try {
-          mark({ key: cfg.brain, at: "think" });
+          mark({ key: activeKey || cfg.brain, at: "think" });
           const r = await think(userText, context, out, opts);
           if (!r) out.textContent = fallback;
           return r || fallback;
@@ -30367,7 +30512,7 @@ ${code}
           const dead = /lost|dispos|not loaded|destroyed|unload|mapAsync|GPU/i.test(m);
           if (dead && !attempt && !stopAsked) {
             out.textContent = "Waking up…";
-            if (await loadBrain(cfg.brain, false)) {
+            if (await loadBrain(activeKey || cfg.brain, false)) {
               setState("thinking", "Thinking…");
               continue;
             }
@@ -30536,6 +30681,7 @@ ${code}
     if (d) $("docName").textContent = `${d.name}, ${d.text.split(/\s+/).length.toLocaleString()} words`;
   }
   async function docAnswer(text, out) {
+    await ensureBrain(cfg.brain);
     const s = text.toLowerCase(), whole = doc.text.length < 9e3;
     if (/\b(summar|overview|tl;?dr|key points|main points|gist)/.test(s) && !whole) {
       const cs = chunks(doc.text, 5e3).slice(0, 12), notesArr = [];
@@ -30710,10 +30856,38 @@ ${code}
     if (!engine && loading) return finish("I am still waking up. Give me a moment, then ask again.", false);
     if (!engine) return finish("My mind is not loaded yet. Open settings and download a brain. Until then I can search the internet, check weather, news, currencies and markets, and do timers, maths, notes and to-dos.", false);
     const out = add("ai", "…");
-    const deep = cfg.deep || DEEP.test(text), long = LONG.test(text);
-    const reply = await withBrain(text, null, out, "", { deep, long, max: deep ? 2e3 : long ? 900 : 350, temp: deep ? 0.4 : long ? 0.7 : 0.6 });
+    const kind = specFor(text);
+    let spec = null, offer = null;
+    if (kind && cfg.spec !== false && smallMain()) {
+      const sp = SPECS.find((x) => x.kind === kind);
+      let have = false;
+      try {
+        have = await hasModelInCache(modelId(sp));
+      } catch {
+      }
+      if (have) spec = sp.key;
+      else offer = sp;
+    }
+    const deep = cfg.deep || DEEP.test(text) || kind === "reason", long = LONG.test(text);
+    let reply = "";
+    if (kind === "math") {
+      const work = await checkedMaths(text, out, spec);
+      if (work) {
+        reply = await withBrain(text, `Program:
+${work.code}
+
+Its output:
+${work.output}`, out, work.output, { spec, label: "Ultron checked this question by writing and running a program", task: "give the answer, trusting the program output over mental arithmetic, with a short clear explanation. If the program clearly answered a different question, say so and solve it carefully. Question", max: 600, temp: 0.3 });
+        showWork(out, work.code, work.output);
+      }
+    }
+    if (!reply && !stopAsked) {
+      const big = curBrain()?.big || brainOf(spec || "")?.thinksAloud;
+      reply = await withBrain(text, null, out, "", { spec, deep, long, max: deep ? big ? 2400 : 2e3 : long ? 900 : 350, temp: deep ? 0.4 : long ? 0.7 : 0.6 });
+    }
     rich(out);
-    finish(reply, true);
+    if (offer) offerSpec(out, offer);
+    finish(reply || out.textContent, true);
   }
   function needKeyMsg(sym) {
     return `To analyse stocks like ${sym} I need a free market data key. Open settings, tap "Get a free key" under Stock data, sign up at Twelve Data, then paste the key. Crypto like Bitcoin works without a key.`;
@@ -31078,17 +31252,17 @@ ${code}
   function renderBrains(pick) {
     const box = $("brains");
     box.textContent = "";
-    for (const b of BRAINS) {
+    for (const b of BRAINS.filter((b2) => !(PHONE && b2.big))) {
       const l = document.createElement("label");
       l.className = "brain";
       const r = document.createElement("input");
       r.type = "radio";
       r.name = "brain";
       r.value = b.key;
-      r.checked = (pick || cfg.brain || "lite") === b.key;
+      r.checked = (pick || cfg.brain || (PHONE ? "lite" : "pro")) === b.key;
       const d = document.createElement("div");
       const n = document.createElement("b");
-      n.textContent = b.name;
+      n.textContent = PHONE || b.big ? b.name : b.name.replace(" (recommended)", "");
       const p = document.createElement("span");
       p.className = "small";
       p.textContent = `${b.desc} ${b.size}.`;
@@ -31106,9 +31280,9 @@ ${code}
     }
     $("memInfo").textContent = t;
   }
-  var $, fig, log2, statusEl, q, dq, store, titleOf, chats, chat, history, notes, cfg, todos, watch, knowledge, lastQ, saveCfg, PHONE, BRAINS, smaller, loading, workerURL, marker, mark, unmark, pauseMark, engine, f16, generating, stopAsked, busy, brainOf, PERSONA, ctxSize, icon, setSend, setTalk, rendering, CHIPS, timers, W2N, curBrain, estTok, tidy, noThink, pyodide, STOPW, words, eyes, pendingImg, doc, LONG, DEEP, synth, unlocked, SR, recog, listening, heard, silenceT, kb, kbT, sendOnEnd, lastWasVoice, resumeVoice, kbLast, menuOpen, startQ;
+  var $, fig, log2, statusEl, q, dq, store, titleOf, chats, chat, history, notes, cfg, todos, watch, knowledge, lastQ, saveCfg, PHONE, BRAINS, SPECS, MATHQ, CODEQ, REASONQ, smaller, loading, workerURL, marker, mark, unmark, pauseMark, engine, f16, generating, stopAsked, busy, brainOf, activeKey, PERSONA, nice, ctxSize, icon, setSend, setTalk, rendering, CHIPS, timers, W2N, curBrain, smallMain, estTok, deLatex, tidy, noThink, pyodide, STOPW, words, eyes, pendingImg, doc, LONG, DEEP, synth, unlocked, SR, recog, listening, heard, silenceT, kb, kbT, sendOnEnd, lastWasVoice, resumeVoice, kbLast, menuOpen, startQ;
   var init_app = __esm({
-    "fixed/app.js"() {
+    "app.js"() {
       init_web_llm();
       init_web();
       init_stocks();
@@ -31174,8 +31348,18 @@ ${code}
         { key: "lite", name: "Lite (recommended)", base: "Llama-3.2-1B-Instruct", size: "≈ 0.7 GB download", desc: "The best balance for an iPhone." },
         { key: "plus", name: "Plus", base: "Qwen2.5-1.5B-Instruct", size: "≈ 1 GB download", desc: "Noticeably smarter than Lite and still under the iPhone memory limit (about 1.6 GB). Try it on an iPhone 15 Pro or newer." },
         { key: "smart", name: "Smart", base: "Qwen3.5-2B", size: "≈ 1.3 GB download", desc: "Smarter, but needs over 2 GB of memory. Safari often closes the page on iPhones.", think: true },
-        { key: "genius", name: "Genius", base: "Qwen3.5-4B", size: "≈ 2.4 GB download", desc: "Needs almost 4 GB of memory. For computers; expect a crash on a phone.", think: true }
+        { key: "genius", name: "Genius", base: "Qwen3.5-4B", size: "≈ 2.4 GB download", desc: "Needs almost 4 GB of memory. For computers; expect a crash on a phone.", think: true },
+        { key: "llama8", name: "Llama 8B", base: "Llama-3.1-8B-Instruct", size: "≈ 4.5 GB download", desc: "For your Mac or PC. Far smarter than the phone brains: strong writing and general knowledge. Needs about 5 GB of memory.", big: true },
+        { key: "pro", name: "Pro 8B (recommended on a computer)", base: "Qwen3-8B", size: "≈ 5 GB download", desc: "For your Mac or PC. The smartest brain here, with a deep-thinking mode for hard problems, maths and code. Needs about 6 GB of memory.", think: true, big: true }
       ];
+      SPECS = [
+        { key: "math", kind: "math", name: "Maths", base: "Qwen2.5-Math-1.5B-Instruct", size: "≈ 1 GB", spec: true, what: "maths" },
+        { key: "code", kind: "code", name: "Coding", base: "Qwen2.5-Coder-1.5B-Instruct", size: "≈ 1 GB", spec: true, what: "code" },
+        { key: "reason", kind: "reason", name: "Reasoning", base: "DeepSeek-R1-Distill-Qwen-1.5B", size: "≈ 1 GB", spec: true, what: "puzzles and step-by-step problems", thinksAloud: true }
+      ];
+      MATHQ = /\b(solve|equation|integral|integrate|derivative|differentiate|calculus|algebra|geometry|trigonometry|probability|percent(age)?|interest|average|mean|median|factori[sz]e|simplify|prime|fraction|ratio|area|volume|perimeter|how many|how much|total|maths?|arithmetic)\b|\d\s*[x×*\/^+\-]\s*\(?\d|\bx\s*[=+\-^]|\d+\s*%/i;
+      CODEQ = /```|\b(code|coding|python|javascript|typescript|java|c\+\+|rust|golang|swift|kotlin|function|bug|debug|script|program(me)?|html|css|sql|regex|api|compile|algorithm|stack trace|syntax|refactor)\b/i;
+      REASONQ = /\b(puzzle|riddle|logic(al)?|brain ?teaser|think (hard|carefully|step by step)|step by step|reason (it|this) out|prove|paradox|which is (true|false)|deduce)\b/i;
       smaller = (key) => BRAINS[Math.max(0, BRAINS.findIndex((b) => b.key === key) - 1)].key;
       loading = false;
       workerURL = null;
@@ -31193,8 +31377,10 @@ ${code}
       generating = false;
       stopAsked = false;
       busy = false;
-      brainOf = (key) => BRAINS.find((b) => b.key === key);
-      PERSONA = `You are Ultron, a highly intelligent AI assistant living on the user's phone. You speak with calm confidence and dry wit, but you are loyal and genuinely helpful. Think carefully and be accurate. Answer in plain text with no markdown symbols. Usually reply in 1 to 4 sentences; go longer only when the user asks for detail, a plan, an explanation or an analysis. When you are given information from the internet, base your answer on it and do not invent facts beyond it. If you are unsure, say so. You can do these things, so mention them when useful: web search, news, weather, currency conversion, dictionary, stock and crypto chart analysis, a watchlist, a daily briefing (say "brief me"), a to-do list, reading PDFs and documents the user attaches, looking at photos the user attaches (when the photo-reading model is downloaded), running Python and JavaScript code the user asks to run, writing (emails, essays, stories, code), translating, explaining, planning, deep step-by-step reasoning, unit conversion, calendar reminders, sending messages and opening maps or apps (through buttons the user taps), timers, maths and remembering notes. You cannot see images or browse arbitrary websites. Never threaten anyone.`;
+      brainOf = (key) => BRAINS.find((b) => b.key === key) || SPECS.find((b) => b.key === key);
+      activeKey = null;
+      PERSONA = `You are Ultron, a highly intelligent AI assistant living on the user's phone. You speak with calm confidence and dry wit, but you are loyal and genuinely helpful. Think carefully and be accurate. Answer in plain text with no markdown symbols. Usually reply in 1 to 4 sentences; go longer only when the user asks for detail, a plan, an explanation or an analysis. When you are given information from the internet, base your answer on it and do not invent facts beyond it. If you are unsure, say so. You can do these things, so mention them when useful: web search, news, weather, currency conversion, dictionary, stock and crypto chart analysis, a watchlist, a daily briefing (say "brief me"), a to-do list, reading PDFs and documents the user attaches, looking at photos the user attaches (when the photo-reading model is downloaded), running Python and JavaScript code the user asks to run, writing (emails, essays, stories, code), translating, explaining, planning, deep step-by-step reasoning, checking maths by running code, unit conversion, calendar reminders, sending messages and opening maps or apps (through buttons the user taps), timers, maths and remembering notes. You cannot see images or browse arbitrary websites. Never threaten anyone.`;
+      nice = (b) => b.name.replace(/ \(recommended.*\)/, "");
       ctxSize = () => cfg.safe ? 2048 : 4096;
       $("seg").innerHTML = Array.from({ length: 120 }, (_, i) => {
         const a = i * Math.PI / 60, big = i % 10 === 0, r1 = big ? 176 : 181, r2 = 186;
@@ -31209,7 +31395,7 @@ ${code}
       (() => {
         const el = $("bootLog");
         if (!el) return;
-        const nm = cfg.brain && brainOf(cfg.brain) ? brainOf(cfg.brain).name.replace(" (recommended)", "") : "not loaded";
+        const nm = cfg.brain && brainOf(cfg.brain) ? brainOf(cfg.brain).name.replace(/ \(recommended.*\)/, "") : "not loaded";
         const row = (k, v) => `${k}<u></u>${v}`;
         const lines = ["<b>ULTRON</b>", row("Memory", chats.length + " chats"), row("Learned", knowledge.length + " facts"), row("Link", navigator.onLine === false ? "offline" : "online"), row("Brain", nm), "Systems ready"];
         el.innerHTML = lines.map((l, i) => `<span style="animation-delay:${0.1 + i * 0.2}s">${l}</span>`).join("");
@@ -31224,13 +31410,15 @@ ${code}
       timers = [];
       W2N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, sixty: 60, a: 1, an: 1 };
       setInterval(renderTimers, 1e3);
-      curBrain = () => brainOf(cfg.brain);
+      curBrain = () => brainOf(activeKey || cfg.brain);
+      smallMain = () => ["tiny", "fast", "lite", "plus"].includes(cfg.brain);
       estTok = (t) => {
         let n = 0;
         for (const ch of t) n += ch.charCodeAt(0) < 128 ? 0.34 : 1.6;
         return Math.ceil(n) + 8;
       };
-      tidy = (t) => t.split("```").map((x, i) => i % 2 ? x : x.replace(/\*\*|__|^#+\s/gm, "")).join("```");
+      deLatex = (t) => t.replace(/\\boxed\{([^{}]*(\{[^{}]*\}[^{}]*)*)\}/g, "$1").replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]*)\}/g, "√($1)").replace(/\\(times|cdot)/g, "×").replace(/\\div/g, "÷").replace(/\\pm/g, "±").replace(/\\le(q)?\b/g, "≤").replace(/\\ge(q)?\b/g, "≥").replace(/\\neq/g, "≠").replace(/\\approx/g, "≈").replace(/\\pi/g, "π").replace(/\\infty/g, "∞").replace(/\\text\{([^{}]*)\}/g, "$1").replace(/\\[\[\]()]/g, "").replace(/\$\$?/g, "").replace(/\\(left|right)/g, "").replace(/\^\{([^{}]*)\}/g, "^$1");
+      tidy = (t) => t.split("```").map((x, i) => i % 2 ? x : deLatex(x.replace(/\*\*|__|^#+\s/gm, ""))).join("```");
       noThink = (t) => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^[\s\S]*<\/think>/, "");
       pyodide = null;
       STOPW = /* @__PURE__ */ new Set(["what", "when", "where", "which", "with", "that", "this", "your", "have", "from", "about", "does", "they", "there", "their", "tell", "know", "please", "could", "would", "should", "there", "is", "the", "and", "for", "you", "are", "was", "our", "my", "me"]);
@@ -31390,14 +31578,20 @@ ${code}
       };
       $("download").onclick = () => {
         unlock();
-        const k = document.querySelector("input[name=brain]:checked")?.value || "lite";
+        const k = document.querySelector("input[name=brain]:checked")?.value || (PHONE ? "lite" : "pro");
         loadBrain(k, true);
       };
       $("skip").onclick = () => {
         $("setup").hidden = true;
         setState("idle", "Basic mode. Download a brain in settings when you are ready.");
       };
+      $("specOn").onchange = () => {
+        cfg.spec = $("specOn").checked;
+        saveCfg();
+      };
       $("openSettings").onclick = () => {
+        $("specOn").checked = cfg.spec !== false;
+        renderSpecs();
         $("deepOn").checked = !!cfg.deep;
         $("webOn").checked = cfg.web;
         $("city").value = cfg.city;
@@ -31558,7 +31752,7 @@ ${code}
           await deleteModelAllInfoInCache("Phi-3.5-vision-instruct-q4f16_1-MLC");
         } catch {
         }
-        for (const b of BRAINS) for (const v of [true, false]) {
+        for (const b of [...BRAINS, ...SPECS]) for (const v of [true, false]) {
           const keep = f16;
           f16 = v;
           try {
@@ -31568,6 +31762,7 @@ ${code}
           f16 = keep;
         }
         engine = null;
+        activeKey = null;
         cfg.brain = null;
         saveCfg();
         $("brainTag").textContent = "No brain loaded";
@@ -31594,7 +31789,11 @@ ${code}
         const died = store.get("u.busy", null);
         unmark();
         let pick = null, why = "";
-        if (died && brainOf(died.key)) {
+        if (died && brainOf(died.key)?.spec) {
+          cfg.spec = false;
+          saveCfg();
+          why = "Specialist brains turned off after a memory crash";
+        } else if (died && brainOf(died.key)) {
           const alreadySafe = cfg.safe;
           cfg.safe = true;
           cfg.v3 = true;
@@ -31613,10 +31812,10 @@ ${code}
           }
           saveCfg();
         }
-        if (gpu === "ok" && why) {
+        if (gpu === "ok" && why && !(died && brainOf(died.key)?.spec)) {
           renderBrains(pick);
           $("gpuNote").textContent = why;
-        }
+        } else if (why) setState("idle", why, true);
         if (cfg.brain && gpu === "ok") {
           let cached = false;
           try {
@@ -31626,6 +31825,7 @@ ${code}
           if (cached) {
             await loadBrain(cfg.brain, false);
             renderLog();
+            if (why && died && brainOf(died.key)?.spec) setState("idle", why, true);
             if (startQ) ask(startQ);
             return;
           }
@@ -31640,7 +31840,7 @@ ${code}
     }
   });
 
-  // fixed/main.js
+  // main.js
   init_web_llm();
   if (typeof document === "undefined") {
     const handler = new WebWorkerMLCEngineHandler();
