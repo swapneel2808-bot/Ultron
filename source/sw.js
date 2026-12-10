@@ -1,5 +1,5 @@
 // Keeps a copy of Ultron so he opens offline. The brain is cached separately by WebLLM.
-const CACHE = 'ultron-app-v11';
+const CACHE = 'ultron-app-v12';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.add(new Request('./', { cache: 'reload' })))); self.skipWaiting() });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ultron-app-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
 self.addEventListener('fetch', e => {

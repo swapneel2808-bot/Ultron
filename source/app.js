@@ -127,7 +127,7 @@ async function loadBrain(key, fromSetup) {
     cfg.brain = key; saveCfg();
     $('brainTag').textContent = b.name.replace(' (recommended)', '') + ' brain, running on this phone';
     $('setup').hidden = true;
-    setState('idle', 'Online.');
+    setState('idle', 'Online');
     if (!history.length) renderLog();
     return true;
   } catch (e) {
@@ -142,7 +142,7 @@ async function loadBrain(key, fromSetup) {
 }
 
 // ---------- UI helpers ----------
-$('seg').innerHTML = Array.from({ length: 120 }, (_, i) => { const a = i * Math.PI / 60, big = i % 10 === 0, r1 = big ? 170 : 175, r2 = 181; return `<line x1="${(200 + r1 * Math.cos(a)).toFixed(1)}" y1="${(200 + r1 * Math.sin(a)).toFixed(1)}" x2="${(200 + r2 * Math.cos(a)).toFixed(1)}" y2="${(200 + r2 * Math.sin(a)).toFixed(1)}" stroke="${big ? 'rgba(255,61,61,.7)' : 'rgba(246,228,225,.16)'}" stroke-width="${big ? 2 : 1}"/>` }).join('');
+$('seg').innerHTML = Array.from({ length: 120 }, (_, i) => { const a = i * Math.PI / 60, big = i % 10 === 0, r1 = big ? 176 : 181, r2 = 186; return `<line x1="${(200 + r1 * Math.cos(a)).toFixed(1)}" y1="${(200 + r1 * Math.sin(a)).toFixed(1)}" x2="${(200 + r2 * Math.cos(a)).toFixed(1)}" y2="${(200 + r2 * Math.sin(a)).toFixed(1)}" stroke="${big ? 'rgba(255,110,95,.75)' : 'rgba(255,255,255,.14)'}" stroke-width="${big ? 1.4 : .7}" stroke-linecap="round"/>` }).join('');
 const icon = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const setSend = stop => { $('send').innerHTML = icon(stop ? 'stop' : 'send'); $('send').setAttribute('aria-label', stop ? 'Stop' : 'Send') };
 // live readouts around the core
@@ -160,15 +160,15 @@ setInterval(telemetry, 1000);
   const el = $('bootLog'); if (!el) return;
   const nm = cfg.brain && brainOf(cfg.brain) ? brainOf(cfg.brain).name.replace(' (recommended)', '') : 'not loaded';
   const row = (k, v) => `${k}<u></u>${v}`;
-  const lines = ['<b>Ultron core</b>', row('Memory', chats.length + ' chats'), row('Learned', knowledge.length + ' facts'), row('Link', navigator.onLine === false ? 'offline' : 'online'), row('Brain', nm), '<b>Ready</b>'];
-  el.innerHTML = lines.map((l, i) => `<span style="animation-delay:${0.12 + i * 0.24}s">${l}</span>`).join('');
+  const lines = ['<b>ULTRON</b>', row('Memory', chats.length + ' chats'), row('Learned', knowledge.length + ' facts'), row('Link', navigator.onLine === false ? 'offline' : 'online'), row('Brain', nm), 'Systems ready'];
+  el.innerHTML = lines.map((l, i) => `<span style="animation-delay:${0.1 + i * 0.2}s">${l}</span>`).join('');
   setTimeout(() => $('boot')?.remove(), 2600);
 })();
 const setTalk = (on, label) => { $('talk').classList.toggle('on', on); $('talk').setAttribute('aria-label', label) };
 function setState(s, text, err) { fig.dataset.state = s; document.body.dataset.state = s; if (text != null) { statusEl.textContent = text; statusEl.classList.toggle('err', !!err) } }
 function add(kind, text) {
   log.querySelector('.welcome')?.remove(); document.body.classList.add('chatting');
-  const d = document.createElement('div'); d.className = 'msg ' + kind + (kind === 'ai' ? ' frame' : '');
+  const d = document.createElement('div'); d.className = 'msg ' + kind;
   const w = document.createElement('span'); w.className = 'who'; w.textContent = kind === 'me' ? 'You' : 'Ultron';
   if (kind === 'ai' && !rendering) { const tm = document.createElement('time'); tm.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); w.append(tm) }
   const t = document.createElement('span'); t.textContent = text; d.append(w, t);
