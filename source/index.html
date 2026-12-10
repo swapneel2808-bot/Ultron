@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120406">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ultron">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Ultron</title>
+<style>
+:root{color-scheme:dark;--bg:#120406;--bg2:#250a0d;--ink:#ffe3e3;--dim:#c98a8a;--cy:#ff3b3b;--em:#ffb020;--line:rgba(255,59,59,.24)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(900px 600px at 50% 10%,#3a0a0e 0%,var(--bg) 65%) fixed,var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,Inter,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{max-width:720px;margin:0 auto;height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:430px;display:flex;flex-direction:column;padding:12px 16px 16px;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{margin:0;font:800 30px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em;color:var(--cy);text-shadow:0 0 16px rgba(255,59,59,.5)}
+.brainTag{font-size:12px;color:var(--dim);margin-top:3px}
+.drawer{position:fixed;inset:0;z-index:20;display:flex}
+.dpanel{width:min(84vw,330px);height:100%;background:#1a0609;border-right:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:10px;animation:slin .18s ease-out}
+@keyframes slin{from{transform:translateX(-100%)}}
+.dshade{flex:1;background:rgba(0,0,0,.55)}
+#chatList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.gh{font-size:12px;font-weight:700;color:var(--dim);margin:10px 6px 4px}
+.crow{display:flex;align-items:center;border-radius:10px}.crow.on{background:rgba(255,59,59,.16)}
+.ct{flex:1;text-align:left;background:none;border:0;color:var(--ink);padding:10px 8px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-height:44px}
+.cx{background:none;border:0;color:var(--dim);min-width:36px;min-height:40px;font-size:15px;opacity:.7}
+.welcome{margin:auto 0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:8px 0}
+.welcome h2{margin:0;font-size:22px;color:var(--ink)}
+.chips{display:flex;gap:8px;margin-top:6px;width:100%;overflow-x:auto;scrollbar-width:none;padding:2px 0}.chips::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}
+.chip{border:1px solid var(--line);background:rgba(255,59,59,.08);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500;min-height:40px}
+.icon{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,59,59,.1);color:var(--ink);font-size:20px;display:grid;place-items:center;cursor:pointer}
+.fig{flex:none;position:relative;width:min(34vw,18vh,160px);aspect-ratio:1;margin:0 auto}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.r1,.r2,.r3,.core{transform-origin:200px 200px}
+.r1{animation:spin 30s linear infinite}.r2{animation:spin 18s linear infinite reverse}.r3{animation:spin 9s linear infinite}
+.core{animation:breathe 4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes breathe{50%{transform:scale(1.06);opacity:.85}}
+[data-state=thinking] .r3{animation-duration:1.2s}[data-state=thinking] .r2{animation-duration:2.6s}
+[data-state=listening] .core{animation-duration:.9s}[data-state=listening] .tint{stop-color:#ffb020}
+[data-state=speaking] .core{animation-duration:.45s}
+@media(prefers-reduced-motion:reduce){.fig g{animation:none!important}}
+.status{text-align:center;font-weight:600;color:var(--cy);min-height:1.5em}
+.status.err{color:var(--em)}
+.log{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:120px;padding:2px}.log>.msg{flex:none}.app>:not(.log){flex:none}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.4)}
+.ai{align-self:flex-start;background:rgba(255,59,59,.08);border:1px solid var(--line)}
+.who{display:block;font-size:12px;font-weight:700;color:var(--dim);margin-bottom:2px}.ai .who{color:var(--cy)}
+.talk{width:100%;min-height:60px;border-radius:16px;border:0;background:var(--cy);color:#1a0000;font:700 20px -apple-system,system-ui,sans-serif;box-shadow:0 0 26px rgba(255,59,59,.45);cursor:pointer}
+.talk.on{background:var(--em)}
+form{display:flex;gap:8px}
+input[type=text],textarea,select{font:16px -apple-system,system-ui,sans-serif;color:var(--ink);background:rgba(18,4,6,.92);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:48px;width:100%}
+textarea{border:2px solid var(--em);resize:none}
+button{font:600 16px -apple-system,system-ui,sans-serif;cursor:pointer}
+.go{min-width:72px;min-height:48px;border-radius:12px;border:0;background:var(--cy);color:#1a0000}
+.ghost{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,59,59,.08);color:var(--ink);padding:0 14px}
+:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.timers{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.timers span{border:1px solid var(--em);color:var(--em);border-radius:999px;padding:4px 12px;font-weight:700}
+.sheet{position:fixed;inset:0;background:rgba(10,2,3,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);overflow-y:auto;z-index:10;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.sheet[hidden],[hidden]{display:none!important}
+.card{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-size:26px;color:var(--cy)}
+.card p{margin:0;color:var(--ink)}
+.small{font-size:13px;color:var(--dim)}
+.brain{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,59,59,.06);cursor:pointer}
+.brain input{margin-top:4px;width:20px;height:20px;accent-color:var(--cy)}
+.brain b{display:block}
+.bar{height:10px;border-radius:99px;background:rgba(255,59,59,.15);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--cy);transition:width .3s}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--cy)}
+label.chk{display:flex;gap:10px;align-items:center}
+.who{display:flex;align-items:center;gap:6px}
+.who .spk:first-of-type{margin-left:auto}.who .spk+.spk{margin-left:0}
+.msg pre{background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre;margin:8px 0}
+.act.run{background:var(--em);margin-top:4px}
+.runout{white-space:pre-wrap;font:13px/1.4 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.4);border-radius:8px;padding:8px;margin-top:6px}
+.drawing{display:block;width:100%;max-width:360px;height:auto;margin:8px 0;background:#fff;border-radius:12px;padding:6px}
+.act{display:block;width:max-content;max-width:100%;margin-top:10px;background:var(--cy);color:#1a0000;font-weight:700;border-radius:12px;padding:10px 16px;text-decoration:none}
+.docchip{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--em);color:var(--em);border-radius:12px;padding:6px 6px 6px 12px;font-size:14px}
+.docchip button{background:none;border:0;color:var(--em);font-size:18px;min-width:40px;min-height:36px}
+#attach,#photoBtn{min-width:48px;padding:0;font-size:20px}
+.spk{margin-left:auto;background:none;border:0;font-size:15px;min-width:36px;min-height:28px;opacity:.75;cursor:pointer}
+.src{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.src a{font-size:12px;color:var(--em);border:1px solid rgba(255,176,32,.4);border-radius:99px;padding:3px 9px;text-decoration:none}
+.ai:has(.mkt){max-width:100%;width:100%}
+.mkt{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.mhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}.mhead b{font-size:17px}
+.chart{width:100%;height:240px;display:block;background:rgba(0,0,0,.25);border-radius:10px}
+.legend{font-size:12px;color:var(--dim)}
+.chg{display:flex;flex-wrap:wrap;gap:6px}.chg span{font-size:12px;border-radius:99px;padding:2px 8px;background:rgba(255,255,255,.05);white-space:nowrap}
+.tag{font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;border:1px solid currentColor}
+.up{color:#3ddc84}.dn{color:#ff6b6b}
+ul.sig{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}ul.sig li{color:var(--ink)}ul.sig li.up::marker{color:#3ddc84}ul.sig li.dn::marker{color:#ff6b6b}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="row" style="flex-wrap:nowrap"><button class="icon" id="openChats" aria-label="Chats">☰</button><div><h1>ULTRON</h1><div class="brainTag" id="brainTag">No brain loaded</div></div></div>
+    <div class="row" style="flex-wrap:nowrap"><button class="icon" id="newChatTop" aria-label="New chat">✎</button><button class="icon" id="openSettings" aria-label="Settings">⚙︎</button></div>
+  </header>
+
+  <div class="fig" id="fig" data-state="idle" aria-hidden="true">
+    <svg viewBox="0 0 400 400">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff"/><stop class="tint" offset=".35" stop-color="#ff3b3b"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient></defs>
+      <g class="r1"><circle cx="200" cy="200" r="176" fill="none" stroke="#ffb3b3" stroke-width="2" stroke-dasharray="2 10"/><circle cx="200" cy="200" r="164" fill="none" stroke="rgba(255,59,59,.55)" stroke-width="7" stroke-dasharray="120 40 30 40"/></g>
+      <g class="r2"><circle cx="200" cy="200" r="136" fill="none" stroke="rgba(255,59,59,.35)" stroke-width="16" stroke-dasharray="4 6"/><circle cx="200" cy="200" r="120" fill="none" stroke="#ff3b3b" stroke-width="2" stroke-dasharray="200 60 40 60"/></g>
+      <g class="r3" id="seg"></g>
+      <g class="core"><circle cx="200" cy="200" r="80" fill="url(#glow)"/><circle cx="200" cy="200" r="46" fill="#fff1f1"/><circle cx="200" cy="200" r="58" fill="none" stroke="#ffb3b3" stroke-width="3"/></g>
+    </svg>
+  </div>
+  <div class="status" id="status" role="status">Starting…</div>
+  <div class="timers" id="timers"></div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+
+  <button class="talk" id="talk">Tap to talk</button>
+  <div id="dict" hidden>
+    <p class="small" style="margin:0 0 6px">Tap the 🎤 on your keyboard and speak. I send it when you pause.</p>
+    <textarea id="dq" rows="2" placeholder="Your words appear here…"></textarea>
+  </div>
+  <div class="docchip" id="docChip" hidden><span id="docName"></span><button type="button" id="docX" aria-label="Close document">✕</button></div>
+  <form id="f"><button type="button" class="ghost" id="photoBtn" aria-label="Attach a photo" title="Attach a photo">🖼</button><input type="file" id="photo" accept="image/*" hidden>
+  <button type="button" class="ghost" id="attach" aria-label="Attach a document" title="Attach PDF or text file">📎</button><input type="file" id="file" accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.log,.js,.py,application/pdf,text/*" hidden><input type="text" id="q" placeholder="Ask Ultron anything…" autocomplete="off" enterkeyhint="send" aria-label="Message"><button class="go" id="send">Send</button></form>
+</div>
+
+<!-- Chat list -->
+<div class="drawer" id="drawer" hidden>
+  <div class="dpanel">
+    <button class="talk" id="newChat" style="min-height:48px;font-size:17px">＋ New chat</button>
+    <input type="text" id="chatSearch" placeholder="Search your chats" aria-label="Search chats" autocomplete="off">
+    <div id="chatList"></div>
+  </div>
+  <div class="dshade" id="dshade"></div>
+</div>
+
+<!-- First run / brain setup -->
+<div class="sheet" id="setup" hidden>
+  <div class="card">
+    <h2>Give Ultron a mind</h2>
+    <p>Ultron thinks with an AI model that runs entirely on this phone. Download it once (over Wi-Fi), then he works offline and nothing you say leaves the device, except voice recognition, which uses Apple's dictation.</p>
+    <div id="brains"></div>
+    <p class="small" id="gpuNote"></p>
+    <button class="talk" id="download">Download brain</button>
+    <div id="prog" hidden><div class="bar"><i id="barI"></i></div><p class="small" id="progT" style="margin-top:6px"></p></div>
+    <button class="ghost" id="skip">Use basic mode for now (time, timers, maths, notes)</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="sheet" id="settings" hidden>
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="grid">
+      <span>Voice</span><select id="vsel"></select>
+      <span>Depth</span><input type="range" id="pitch" min="0.1" max="1.4" step="0.05">
+      <span>Speed</span><input type="range" id="rate" min="0.6" max="1.4" step="0.02">
+    </div>
+    <div class="row"><button class="ghost" id="testVoice">Test voice</button></div>
+    <p class="small">For a more human voice: iPhone Settings → Accessibility → Spoken Content → Voices → English, and download an “Enhanced” or “Premium” voice. Then pick it here.</p>
+    <label class="chk"><input type="checkbox" id="speakOn"> Read every reply aloud automatically (off: tap 🔊 on a message to hear it)</label>
+    <label class="chk"><input type="checkbox" id="convo"> Keep listening after each reply</label>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <label class="chk"><input type="checkbox" id="deepOn"> Deep thinking for every question (slower, smarter; Smart and Genius brains)</label>
+    <div class="panel" style="padding:12px">
+      <b>Photo reading</b>
+      <p class="small" id="eyesT" style="margin:4px 0">Lets Ultron look at photos you attach. It is a large download (several GB) and needs a newer iPhone with plenty of free space. Use Wi-Fi.</p>
+      <button class="ghost" id="eyesBtn">Download photo reading</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="webOn"> Internet access (search, news, weather, markets)</label>
+    <div class="grid">
+      <label for="city">Your city</label><input type="text" id="city" placeholder="e.g. Mumbai, for weather and briefings" autocomplete="address-level2">
+      <label for="tdKey">Stock data key</label><input type="text" id="tdKey" placeholder="Paste free Twelve Data key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <p class="small">Stocks need a free key: <a href="https://twelvedata.com/register" target="_blank" rel="noopener" style="color:var(--em)">Get a free key at Twelve Data</a>, then copy the API key from your dashboard and paste it above. Crypto, news, weather and search need no key. Ultron's analysis is educational, not financial advice.</p>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <div class="row"><button class="ghost" id="changeBrain">Change brain</button><button class="ghost" id="clearChat">Delete this chat</button><button class="ghost" id="clearAllChats">Delete all chats</button><button class="ghost" id="clearNotes">Forget notes</button><button class="ghost" id="clearTodos">Clear to-dos</button><button class="ghost" id="clearKnow">Forget what Ultron learned</button></div>
+    <b>Back up Ultron's memory</b>
+    <p class="small" style="margin:0">Saves your chats, notes, things he learned, to-dos and watchlist to a file in Files, so nothing is lost if Safari clears its storage or you change phones.</p>
+    <div class="row"><button class="ghost" id="backup">Save backup</button><button class="ghost" id="restoreBtn">Restore backup</button><input type="file" id="restore" accept=".json,application/json" hidden></div>
+    <p class="small" style="margin:0">Siri: make a Shortcut that opens <span style="color:var(--em)">https://swapneel2808-bot.github.io/Ultron/?q=</span> followed by your question, then say “Hey Siri, Ask Ultron”.</p>
+    <button class="ghost" id="deleteBrain">Delete downloaded brain (frees storage)</button>
+    <p class="small" id="memInfo"></p>
+    <button class="talk" id="closeSettings">Done</button>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>
